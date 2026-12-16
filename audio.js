@@ -5,6 +5,12 @@ let muted=localStorage.uwgMute==='1',ctx,unlocked=false
 const playing=new Map(),samples=new Map(),loading=new Map(),pending=new Map()
 const manifest=fetch('audio.json').then(r=>r.json())
 let nextMusic='',musicTag=''
+let rate=1
+export function audioRate(value){
+ rate=value
+ for(const voice of playing.values())voice.playbackRate.value=value||1
+ if(!value)stopAll()
+}
 export const isMuted=()=>muted
 export const introDurations=()=>({game:Math.ceil(1000*(samples.get('GameStart')?.duration||2.532)),round:Math.ceil(1000*(samples.get('RoundStart')?.duration||2.428))})
 
@@ -61,7 +67,7 @@ function start(slot,key,buffer,loop,elapsed){
  const offset=loop?elapsed%buffer.duration:elapsed
  if(offset>=buffer.duration)return
  const voice=ctx.createBufferSource(),gain=ctx.createGain()
- voice.buffer=buffer;voice.loop=loop
+ voice.buffer=buffer;voice.loop=loop;voice.playbackRate.value=rate||1
  gain.gain.value=loop?.23:slot==='music'?.48:.58
  voice.connect(gain).connect(ctx.destination)
  playing.set(slot,voice)
@@ -69,7 +75,7 @@ function start(slot,key,buffer,loop,elapsed){
  voice.start(0,offset)
 }
 export function cue(key,slot=key,loop=false,elapsed=0){
- if(!ctx||muted||!unlocked)return
+ if(!ctx||muted||!unlocked||(!rate&&key!=='k'))return
  stop(slot)
  if(samples.has(key))return start(slot,key,samples.get(key),loop,elapsed)
  const token={at:performance.now()}

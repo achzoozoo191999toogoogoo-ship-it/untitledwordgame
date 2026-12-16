@@ -3,7 +3,7 @@ export const choice=a=>a[Math.floor(Math.random()*a.length)]
 export const range=n=>Array.from({length:n},(_,i)=>i)
 export const random=(a,b)=>a+Math.floor(Math.random()*(b-a+1))
 export const shuffle=a=>{for(let i=a.length-1;i>0;i--){let j=random(0,i);[a[i],a[j]]=[a[j],a[i]]}return a}
-export const lex={base:new Set(),tags:new Map(),topics:{},defs:{},keys:[],targets:{},index:[{},{}]}
+export const lex={base:new Set(),tags:new Map(),topics:{},defs:{},keys:[],roundWords:{},targets:{},index:[{},{}]}
 export const common=('apple arrow angel apron ant attic axe bear bridge boat brush bed ball book bell bird bottle bread '+
 'cloud clock candle crown cheese cat car chair cake door desk dog duck drum diamond dragon dress egg eagle elephant earth eye engine envelope fish flower fork flag fire foot farm fruit glass guitar gift gold grape glove gate house heart hill hammer hat horse hand honey ice island iron igloo insect ink jam jacket jet jelly jar juice kite knife key king kettle lemon light leaf lake ladder lamp letter moon mouse money mirror mountain milk mask mushroom nose night nail nest needle net notebook orange ocean onion owl octopus oven pencil piano pizza paper pear planet pearl plate queen quilt quail question rabbit ring robot rocket rain rose river rainbow snake sun star stone snow shoe spoon ship sock tree train turtle tiger table tooth tomato truck umbrella uniform unicorn violin vase volcano village wind water whale window wheel watch xylophone yacht yarn zebra zoo zipper').split(' ')
 async function compressed(name){
@@ -15,6 +15,7 @@ async function compressed(name){
 }
 export async function load(progress){
  const {base,topics}=await compressed('words')
+ if(!topics.Chemistry.includes('cyclotetradecaheptaene'))topics.Chemistry.push('cyclotetradecaheptaene')
  lex.topics=topics
  progress('Indexing words…')
  for(const [name,words] of Object.entries(topics)){
@@ -30,6 +31,7 @@ export async function load(progress){
    const first=w[0],end='-'+w.at(-1)
    ;(index[first]??=[]).push(w)
    ;(index[end]??=[]).push(w)
+   if(/^[a-z]+$/.test(w))(lex.roundWords[w.length]??=[]).push(w)
    if(!i&&w.length>=3&&w.length<=12&&/^[a-z]+$/.test(w)){
     ;(lex.targets[first]??=[]).push(w)
    }

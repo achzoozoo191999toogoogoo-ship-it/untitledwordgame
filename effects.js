@@ -5,22 +5,27 @@ import {segment} from './game.js'
 const beats=[[],[0],[0,4],[0,3,6],[0,3,4,6],[0,1,3,4,6],[0,1,3,4,5,6],[0,1,3,4,5,6,7],[0,1,2,3,4,5,6,7]]
 let fx,shake,rejected
 export function reset(){fx=shake=rejected=null;document.querySelector('main').style.transform=''}
-export function fail(w){rejected={t:performance.now(),w};cue('Fail')}
-export function reveal(e,s,show){
+export function fail(w,t=performance.now()){rejected={t,w};cue('Fail')}
+export function reveal(e,s,show,t=performance.now()){
  const word=e.w,n=word.length,ms=e.sec*1000/96,slots=beats[n]
  const beatAt=8*ms
- const t=performance.now(),num=segment(e.left)
+ const num=segment(e.left)
  fx={t,word,n,ms,slots,beatAt,num,show,cursor:0,beat:false,mission:s.mission}
  if(n>=10&&show&&localStorage.uwgCalm!=='1'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)shake={n,t}
  rejected=null
 }
 // Only the first eight word lengths have fixed-width letter slots.
-function shortWord(label,f,count){
+function shortWord(label,f,count,age){
  if(label._fx!==f){
   label._fx=f;label._text=null
   label.innerHTML=[...f.word].map(c=>'<span class="glyph'+(c===f.mission?' hitMission':'')+'">'+esc(c)+'</span>').join('')
  }
- for(let i=0;i<count;i++)label.children[i].classList.add('shown')
+ for(let i=0;i<count;i++){
+  const glyph=label.children[i]
+  if(glyph.classList.contains('shown'))continue
+  glyph.style.animationDelay=-Math.min(100,age-f.slots[i]*f.ms)+'ms'
+  glyph.classList.add('shown')
+ }
 }
 export function drawText(label,raw,mission='',size=20,count=Infinity){
  // Keep the whole typed prefix in the DOM. Native ellipsis is recalculated at each beat size.
@@ -51,7 +56,7 @@ export function frame(now,label,prompt,s){
    const pulseAge=(a-f.beatAt)/f.ms,local=pulseAge%2
    const size=pulseAge>=0&&pulseAge<6&&local<1?20+(1+Math.cos(local*Math.PI))/2:20
    if(f.slots){
-    shortWord(label,f,count)
+    shortWord(label,f,count,a)
     label.style.fontSize=size+'px'
    }else{
     // Only words that fit at rest can pulse into the 5px side padding.

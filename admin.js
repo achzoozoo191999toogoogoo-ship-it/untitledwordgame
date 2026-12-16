@@ -86,6 +86,7 @@ function install(next){
   const first=word[0],index=lex.index[1]
   append(index[first]??=[],word)
   append(index['-'+word.at(-1)]??=[],word)
+  if(/^[a-z]+$/.test(word))append(lex.roundWords[word.length]??=[],word)
   if(/^[a-z]{3,12}$/.test(word))append(lex.targets[first]??=[],word)
  }
 }

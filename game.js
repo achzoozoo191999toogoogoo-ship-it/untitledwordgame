@@ -15,7 +15,7 @@ export const roundLeft=(s,t)=>Math.max(0,s.end-Math.max(t,s.pauseUntil||0))/1000
 export const colors=['#4697eb','#e66779','#5bb774','#b47edf','#e8a33e','#39b9ba','#e174cc','#94a246','#ed7c41','#5b68ea']
 export const segment=t=>[95,81,68,56,45,35,26,18,11,5].filter(x=>t<x).length
 export const seconds=t=>(150-14*segment(t))/10
-const headers=['a i','at by in','cat sun sky','word play game','palsy words plays round','planet puzzle','journey players','building wordplay','adventure lettering','friendship playground']
+
 const alphabet='abcdefghijklmnopqrstuvwxyz'
 const waits=[[6,8],[4,6],[3,4],[2,3],[0,0],[0,0],[0,0]]
 const caps=[9,11,14,29,99,299,Infinity]
@@ -59,8 +59,10 @@ export class Match {
  start(t=Date.now(),durations={game:2532,round:2428}){
   let s=this.s
   if(s.phase!=='waiting'||s.players.filter(p=>!p.spec).length<2||!lex.ready)return false
+  const headers=lex.roundWords[s.cfg.rounds]
+  if(!headers?.length)return false
   s.players.forEach((p,i)=>Object.assign(p,{points:0,color:colors[i],lost:false,wpm:0,done:0}))
-  s.header=choice(headers[s.cfg.rounds-1].split(' '))
+  s.header=choice(headers)
   s.game=crypto.randomUUID()
   this.durations=durations
   s.phase='start';s.until=t+durations.game;s.round=0;s.history=[];s.chain=0;s.mission='';s.turn=null
