@@ -3,15 +3,20 @@ import {profileArt,disc} from './art.js'
 import {lex,load,display,norm,range,random} from './dictionary.js'
 import {Match,modes,order,levels,turns,chain,personal,boards,times,defaults,colors} from './game.js'
 import {net,selfID as id,people,rooms} from './network.js'
-import {cue,reset,frame,reveal,fail,turnMusic,esc,isMuted,toggle} from './effects.js'
+import {reset,frame,reveal,fail,esc} from './effects.js'
+import {cue,isMuted,toggle,syncMusic,stopAll,introDurations} from './audio.js'
 const $=s=>document.querySelector(s),main=$('main'),modal=$('dialog'),input=$('#input')
 const icon=k=>'<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">'+icons[k].map(([tag,attrs])=>'<'+tag+' '+Object.entries(attrs).map(([k,v])=>k+'="'+v+'"').join(' ')+'/>').join('')+'</svg>'
 const btn=(key,text,cls='',tool='',title='')=>'<button type="button" data-act="'+key+'" class="'+cls+'" '+(title?'title="'+esc(title)+'" aria-label="'+esc(title)+'"':'')+'>'+(tool?icon(tool):'')+text+'</button>'
 const option=(v,label,sel,extra='')=>'<option value="'+esc(v)+'" '+(v===sel?'selected':'')+' '+extra+'>'+esc(label)+'</option>'
 const me={id,name:localStorage.uwgName||'Player'+random(1000,9999),xp:Number(localStorage.uwgXP)||0}
 localStorage.uwgName=me.name
-const lvl=p=>'<span class="level" title="Level '+Math.floor(p.xp/250)+'">'+Math.floor(p.xp/250)+'</span>'
+const lvl=p=>{
+ const level=Math.floor(p.xp/250)
+ return '<span class="level" style="color:'+['#126e85','#1a7735','#954b09','#873596','#af2459'][Math.floor(level/10)%5]+'">Lv. '+level+'</span>'
+}
 const presets=[['normal','Word Chain',0],['first_letter','First Letter Rush',1],['scramble','Scramble',1],['typing_battle','Word Typing Battle',2],['word_rain','Word Rain',1],['calculation_battle','Calculation Battle',2]]
+for(const mode of order)if(!presets.some(row=>row[0]===mode))presets.push([mode,modes[mode],1])
 let game,s,offset=0,secret='',errorTimer,chatMode=false,answer='',view='',lastLog='',clue=-1,watch=null,lastLayout='',botNo=0,ready=false
 const lobbyChat=[]
 const own=()=>!!game
@@ -65,7 +70,7 @@ function messages(){
  const chat=s?.chat||lobbyChat,hash=(s?'r':'l')+chat.length+(chat.at(-1)?.text||'')
  if(hash===lastLog)return
  lastLog=hash
- $('#log').innerHTML=chat.map(x=>'<div><b>'+esc(display(x.name))+'</b> '+esc(display(x.text))+'</div>').join('')
+ $('#log').innerHTML=chat.map(x=>'<div><b>'+esc(display(x.name))+'</b><span>'+esc(display(x.text))+'</span><time>'+(x.at?new Date(x.at).toLocaleTimeString('en-US'):'')+'</time></div>').join('')
  $('#log').scrollTop=$('#log').scrollHeight
 }
 function controls(){
@@ -190,7 +195,7 @@ function stage(){
  if(view!=='play'||lastLayout!==m){
   reset();view='play';lastLayout=m;headers();chatMode=false
   main.className='stage'+(s.cfg.double?' double':'')
-  main.innerHTML='<div id="round"></div><div class="surface"><div id="badges">'+disc('mission','MISSION')+disc('chain','CHAIN')+'</div><div class="plaque'+(board?' board':'')+'"><div id="name"></div><div class="window"><div id="well"><span id="word"></span></div><div id="special">'+boardHTML(m)+'</div><div id="turnbar" class="bar"><div></div><b></b></div><div id="roundbar" class="bar"><div></div><b></b></div></div><div id="gain"></div></div></div><div id="history"></div><div id="players"></div>'
+  main.innerHTML='<div id="round"></div><div class="surface"><div id="badges">'+disc('mission','MISSION')+disc('chain','CHAIN')+'</div><div class="plaque'+(board?' board':'')+'"><div id="name"></div><div class="window"><div id="well"><span id="word"></span></div><div id="special">'+boardHTML(m)+'</div><div id="turnbar" class="bar"><div></div><b></b></div><div id="roundbar" class="bar"><div></div><b></b></div></div></div></div><div id="history"></div><div id="players"></div>'
   if(m==='drawing_quiz')drawing()
   if(!modal.open)input.focus()
  }
@@ -199,17 +204,34 @@ function stage(){
  $('#mission strong').textContent=s.mission
  $('#mission').hidden=!s.mission
  $('#chain strong').textContent=m==='chain_battle'?p.done:s.chain
- const current=s.players.find(q=>q.id===s.turn)
  $('#name').textContent=({first_letter:'Starts with',last_letter:'Ends with',drawing_quiz:'Artist: '+s.players.find(q=>q.id===s.artist)?.name}[m]||'')
- $('#status').innerHTML='<span>'+title()+'</span><b>UWG</b><span>'+esc(modes[m])+' &nbsp; '+s.players.filter(q=>!q.spec).length+' / '+s.cfg.capacity+' &nbsp; Round '+s.round+' / '+s.cfg.rounds+' &nbsp; '+s.cfg.time+'s</span>'
+ const details=[modes[m],s.cfg.double?'Double mission':s.cfg.mission?'Mission':''].filter(Boolean).join(' / ')
+ $('#status').innerHTML='<span>'+title()+'</span><b>Untitled Word Game</b><span>'+esc(details)+' &nbsp; Players '+s.players.filter(q=>!q.spec).length+' / '+s.cfg.capacity+' &nbsp; Round '+Math.max(1,s.round)+' / '+s.cfg.rounds+' &nbsp; '+s.cfg.time+'s</span>'
  const special=board&&s.phase==='play'
  $('#special').hidden=!special
  $('#well').hidden=special
  $('#turnbar').hidden=!turns.includes(m)
  if(special)updateBoard(m,p)
+ renderHistory(m,p,board)
+ $('#players').innerHTML=s.players.filter(x=>!x.spec).map(q=>'<div data-id="'+esc(q.id)+'" class="player '+(q.lost?'lost':s.turn===q.id?'active':'')+'" '+(local()?.spec?'data-act="view:'+q.id+'"':'')+'>'+(m==='panel_flip'?'<i style="background:'+esc(q.color)+'"></i>':'')+lvl(q)+'<strong>'+esc(display(q.name))+'</strong><span>'+(m==='typing_battle'&&q.wpm?q.wpm+' WPM':m==='word_rain'?q.hp+' HP':m==='calculation_relay'?q.done+' correct':m==='panel_flip'?(q.tiles||0)+' tiles':'')+'</span><b>'+q.points+' XP</b></div>').join('')
+}
+let historyTimer
+function renderHistory(m,p,board){
+ clearTimeout(historyTimer)
+ const list=$('#history')
  const history=personal.includes(m)?s.history.filter(e=>e.id===p.id):s.history
- $('#history').innerHTML=board?'':history.slice(0,12).map(e=>'<article title="'+esc(display(e.w))+'"><strong>'+esc(display(e.w))+'</strong><div>'+((lex.tags.get(e.w)||[]).map(t=>'<span class="tag">&lt;'+esc(t)+'&gt; </span>').join(''))+(Object.hasOwn(lex.defs,e.w)?'[1] '+esc(display(lex.defs[e.w][0])):'<em>No definition available</em>')+'</div></article>').join('')
- $('#players').innerHTML=s.players.filter(x=>!x.spec).map(q=>'<div class="player '+(q.lost?'lost':s.turn===q.id?'active':'')+'" '+(local()?.spec?'data-act="view:'+q.id+'"':'')+'>'+(m==='panel_flip'?'<i style="background:'+esc(q.color)+'"></i>':'')+lvl(q)+'<strong>'+esc(display(q.name))+'</strong><span>'+(m==='typing_battle'&&q.wpm?q.wpm+' WPM':m==='word_rain'?q.hp+' HP':m==='calculation_relay'?q.done+' correct':m==='panel_flip'?(q.tiles||0)+' tiles':'')+'</span><b>'+q.points+' XP</b></div>').join('')
+ let delay=0
+ if(!board&&s.phase==='play'&&history.length&&(turns.includes(m)||m==='first_letter'||m==='last_letter')){
+  delay=history[0].t+history[0].sec*125-clock()
+ }
+ if(delay>0)historyTimer=setTimeout(()=>{if(s&&view==='play')renderHistory(m,shown(),board)},delay+2)
+ const entries=history.slice(delay>0?1:0,12)
+ const previous=list.dataset.first
+ if(board||!entries.length){list.replaceChildren();list.dataset.first='';return}
+ if(previous===String(entries[0].no))return
+ list.dataset.first=entries[0].no
+ list.innerHTML=entries.map(e=>'<article title="'+esc(display(e.w))+'"><strong>'+esc(display(e.w))+'</strong><div>'+((lex.tags.get(e.w)||[]).map(t=>'<span class="tag">&lt;'+esc(t)+'&gt; </span>').join(''))+(Object.hasOwn(lex.defs,e.w)?'[1] '+esc(display(lex.defs[e.w][0])):'<em>No definition available</em>')+'</div></article>').join('')
+ list.scrollLeft=0
 }
 function prompt(){
  const p=shown(),m=s.cfg.mode
@@ -298,20 +320,25 @@ function results(){
 }
 function animate(now){
  requestAnimationFrame(animate)
+ syncMusic(s,clock())
  if(view!=='play'||!s)return
  const t=clock(),left=s.phase==='play'?Math.max(0,(s.end-t)/1000):s.phase==='over'?0:s.cfg.time
- const turn=s.hold?0:Math.max(0,(s.deadline-t)/1000)||0
+ const turn=s.phase!=='play'?0:s.hold?s.turnLeft:Math.max(0,(s.deadline-t)/1000)||0
  for(const [key,value,max] of [['turn',turn,s.turnLen||1],['round',left,s.cfg.time]]){
   const b=$('#'+key+'bar'),width=Math.min(100,100*value/max)+'%'
   b.firstChild.style.width=width;b.lastChild.style.left='max(42px,'+width+')';b.lastChild.textContent=value.toFixed(1)+'s'
  }
- turnMusic(s.phase==='play'&&!s.hold&&turns.includes(s.cfg.mode),left,s.turn+s.deadline)
+ $('#roundbar').classList.toggle('urgent',s.phase==='play'&&left<=10)
  frame(now,$('#word'),prompt(),s)
 }
 function update(e={}){
  if(!s||!local())return
  if(e.type==='RoundStart'){reset();view='intro';clue=-1;prev=null}
- if(['GameStart','RoundStart','Timeout'].includes(e.type))cue(e.type)
+ if(e.type==='GameStart'||e.type==='RoundStart'){
+  stopAll();cue(e.type,'intro')
+ }else if(e.type==='Timeout')cue('Timeout')
+ else if(e.type==='over'&&!turns.includes(s.cfg.mode))cue(s.example&&s.last?'Success':'RoundOver')
+ else if(e.type==='results'&&Math.floor(local().xp/250)>Math.floor(me.xp/250))cue('Level')
  if(e.type==='Fail'){
   if(e.id===id||turns.includes(s.cfg.mode)){
    fail(e.w)
@@ -321,16 +348,20 @@ function update(e={}){
  }
  if(e.type==='word'&&(!personal.includes(s.cfg.mode)||e.id===shown().id)){
   reveal(e,s,turns.includes(s.cfg.mode)||['first_letter','last_letter'].includes(s.cfg.mode))
-  const gain=$('#gain')
-  if(gain){
-   gain.textContent='+'+e.score
-   gain.animate([{transform:'translateY(0)',opacity:1},{transform:'translateY(-42px)',opacity:0}],{duration:900})
-  }
  }
  if(e.type==='chat'){messages();return}
  if(s.phase==='waiting')waiting()
  else if(s.phase==='results')results()
  else stage()
+ if(e.type==='word'&&view==='play'){
+  const player=[...$('#players').children].find(row=>row.dataset.id===e.id)
+  if(player){
+   const gain=document.createElement('output')
+   gain.textContent='+'+e.score
+   player.append(gain)
+   gain.addEventListener('animationend',()=>gain.remove(),{once:true})
+  }
+ }
 }
 
 
@@ -350,7 +381,12 @@ function host(cfg){
  if(s)return
  game=new Match(cfg,[{...me}],broadcast)
  s=game.s;offset=0
+ notice(me.name+' opened the room.')
  net.open(null);game.emit('settings')
+}
+function notice(text){
+ s.chat.push({name:'Notice',text,at:Date.now()})
+ if(s.chat.length>50)s.chat.shift()
 }
 function send(data){if(game)receive(id,data);else if(net.host)net.send(net.host,data)}
 function remove(who){
@@ -358,6 +394,7 @@ function remove(who){
  const idx=s.players.findIndex(p=>p.id===who)
  if(idx<1)return
  const [p]=s.players.splice(idx,1)
+ notice(p.name+' left the room.')
  if(p.bot==null)net.send(who,{type:'exit'})
  if(s.phase==='play'&&(s.artist===who||s.players.filter(x=>!x.spec).length<2))game.finish(Date.now())
  game.emit('settings')
@@ -365,7 +402,7 @@ function remove(who){
 function receive(from,d){
  if(d.type==='lobby'){
   if(!s&&typeof d.text==='string'){
-   lobbyChat.push({name:people.get(from)?.name||'Player',text:d.text.slice(0,280)})
+   lobbyChat.push({at:Date.now(),name:people.get(from)?.name||'Player',text:d.text.slice(0,280)})
    if(lobbyChat.length>50)lobbyChat.shift()
    messages()
   }
@@ -391,6 +428,7 @@ function receive(from,d){
   }
   if(typeof d.user?.name!=='string')return
   s.players.push({id:from,name:d.user.name.slice(0,20),xp:Math.max(0,Math.min(1e12,Number(d.user.xp)||0))})
+  notice(s.players.at(-1).name+' joined the room.')
   game.emit('settings')
   return
  }
@@ -412,7 +450,7 @@ function receive(from,d){
   bodies.set(from,now)
  }
  if(d.type==='chat'&&typeof d.text==='string'){
-  s.chat.push({name:p.name,text:d.text.slice(0,280)})
+  s.chat.push({name:p.name,at:Date.now(),text:d.text.slice(0,280)})
   if(s.chat.length>50)s.chat.shift()
   game.emit('chat')
  }
@@ -442,13 +480,14 @@ function leave(){
   for(const p of s.players)if(p.bot==null&&p.id!==id)net.send(p.id,{type:'exit'})
  }else if(s)send({type:'leave'})
  game=s=null;watch=null;offset=0;secret='';chatMode=false;input.value=''
- net.close();reset();modal.close();lobby()
+ stopAll();clearTimeout(historyTimer);net.close();reset();modal.close();lobby()
 }
 function addBot(bot=0){
  if(!game||s.phase!=='waiting')return
  if(s.players.length>=s.cfg.capacity)return status('Room full.')
  const n=++botNo
  s.players.push({id:'bot'+n,name:'Bot '+n,xp:0,bot,spec:bot===7})
+ notice(levels[bot]+' Bot '+n+' joined the room.')
  game.emit('settings')
 }
 const actions={
@@ -462,7 +501,7 @@ const actions={
  start:()=>{
   if(!lex.ready)return status('Still indexing the dictionary.')
   if(s.players.some(p=>p.id!==id&&!p.spec&&p.bot==null&&!p.ready))return status('Waiting for players to ready up.')
-  if(!game.start())status('At least 2 active players required.')
+  if(!game.start(Date.now(),introDurations()))status('At least 2 active players required.')
  },
  ready:()=>send({type:'ready'}),watch:()=>send({type:'spectate'}),
  remove,copy:async()=>{
@@ -501,7 +540,7 @@ $('#entry').onsubmit=e=>{
  if(!text)return
  if(!s){
   text=text.slice(0,280)
-  lobbyChat.push({name:me.name,text})
+  lobbyChat.push({at:Date.now(),name:me.name,text})
   if(lobbyChat.length>50)lobbyChat.shift()
   messages();net.lobby(text)
  }else if(chatMode||local()?.spec||s.phase==='waiting'||s.artist===id||local()?.lost)send({type:'chat',text})

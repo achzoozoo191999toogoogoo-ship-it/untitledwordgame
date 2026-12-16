@@ -53,13 +53,14 @@ export class Match {
   this.s.serial++
   this.notify({type,...data})
  }
- start(t=Date.now()){
+ start(t=Date.now(),durations={game:2532,round:2428}){
   let s=this.s
   if(s.phase!=='waiting'||s.players.filter(p=>!p.spec).length<2||!lex.ready)return false
   s.players.forEach((p,i)=>Object.assign(p,{points:0,color:colors[i],lost:false,wpm:0,done:0}))
   s.header=choice(headers[s.cfg.rounds-1].split(' '))
   s.game=crypto.randomUUID()
-  s.phase='start';s.until=t+1050;s.round=0;s.history=[];s.chain=0;s.mission='';s.turn=null
+  this.durations=durations
+  s.phase='start';s.until=t+durations.game;s.round=0;s.history=[];s.chain=0;s.mission='';s.turn=null
   this.emit('GameStart')
   return true
  }
@@ -67,7 +68,7 @@ export class Match {
   let s=this.s
   s.round++
   const letter=s.header[s.round-1]
-  Object.assign(s,{phase:'intro',until:t+1300,req:letter,letter,history:[],chain:0,example:'',last:null,turn:null,artist:null,topic:null,board:null,hold:0,prompt:'',letters:'',strokes:[],mission:s.cfg.double?choice('jqxz'):s.cfg.mission?choice(alphabet):''})
+  Object.assign(s,{phase:'intro',until:t+this.durations.round,req:letter,letter,history:[],chain:0,example:'',last:null,turn:null,artist:null,topic:null,board:null,hold:0,prompt:'',letters:'',strokes:[],mission:s.cfg.double?choice('jqxz'):s.cfg.mission?choice(alphabet):''})
   this.used=new Set();this.own=new Map();this.due=new Map();this.answers=new Map();this.answer=null
   for(const p of s.players){
    Object.assign(p,{req:letter,done:0,tiles:0,hp:100,lost:false,wpm:0,rain:[],problem:'',last:null})
@@ -165,7 +166,8 @@ export class Match {
  turn(t,p){
   const s=this.s
   if(!p)return this.finish(t)
-  s.turn=p.id;s.turnLen=seconds((s.end-t)/1000);s.deadline=Math.min(s.end,t+s.turnLen*1000);s.hold=0
+  s.turnBegan=t;s.turnRemaining=(s.end-t)/1000
+  s.turn=p.id;s.turnLen=seconds(s.turnRemaining);s.deadline=Math.min(s.end,t+s.turnLen*1000);s.hold=0
   if(!chain.includes(this.mode))this.question(t)
   this.schedule(p,t)
  }
@@ -220,7 +222,7 @@ export class Match {
   const speed=Math.max(0,Math.min(1,turn?(s.deadline-t)/(sec*1000):left/s.cfg.time))
   const bonus=s.mission?(w.split(s.mission).length-1)*(s.cfg.double?40:20):0
   const score=base+Math.floor(base*speed*.4)+bonus+Math.min(20,personal.includes(m)?p.done:s.chain)*2
-  const entry={w,id,name:p.name,score,bonus,t,sec,left,no:++this.seq}
+  const entry={w,id,name:p.name,score,bonus,t,sec,left:turn?s.turnRemaining:left,no:++this.seq}
   p.points+=score;p.done++;p.last=entry;s.last=entry;s.chain++
   if(m==='typing_battle')p.wpm=Math.round(12000*w.length/Math.max(100,t-s.asked))
   s.history.unshift(entry);s.history.length=Math.min(50,s.history.length)
@@ -234,7 +236,7 @@ export class Match {
    for(const c of w)letters[letters.indexOf(c)]=''
    s.letters=letters.map(c=>c||choice(choice(common))).join('')
   }
-  if(turn)s.hold=t+sec*1000/6
+  if(turn){s.turnLeft=Math.max(0,(s.deadline-t)/1000);s.hold=t+sec*1000/6}
   if(m==='typing_battle')this.question(t)
   if(!turn)this.schedule(p,t)
   this.emit('word',entry)
