@@ -1,4 +1,4 @@
-import {turns} from './game.js'
+import {turns,segment,roundLeft} from './game.js'
 
 const AudioEngine=window.AudioContext||window.webkitAudioContext
 let muted=localStorage.uwgMute==='1',ctx,unlocked=false
@@ -6,7 +6,6 @@ const playing=new Map(),samples=new Map(),loading=new Map(),pending=new Map()
 const manifest=fetch('audio.json').then(r=>r.json())
 let nextMusic='',musicTag=''
 export const isMuted=()=>muted
-export const segment=t=>t>60?0:Math.min(10,1+Math.floor((60-Math.max(0,t))/6))
 export const introDurations=()=>({game:Math.ceil(1000*(samples.get('GameStart')?.duration||2.532)),round:Math.ceil(1000*(samples.get('RoundStart')?.duration||2.428))})
 
 function sample(key){
@@ -95,7 +94,7 @@ export function syncMusic(s,now){
    tag=s.game+'/'+s.round+'/'+s.turn+'/'+s.deadline
    elapsed=Math.max(0,(now-s.turnBegan)/1000)||0
   }else{
-   track=s.end-now<=10000?'QuizFast':'Quiz'
+   track=roundLeft(s,now)<=10?'QuizFast':'Quiz'
    tag=s.game+'/'+s.round+'/'+track;loop=true
   }
  }

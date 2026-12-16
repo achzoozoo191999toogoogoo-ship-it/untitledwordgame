@@ -1,7 +1,7 @@
 import icons from './icons.js'
 import {profileArt,disc} from './art.js'
 import {lex,load,display,norm,range,random} from './dictionary.js'
-import {Match,modes,order,levels,turns,chain,personal,boards,times,defaults,colors} from './game.js'
+import {Match,modes,order,levels,turns,wordReveals,roundLeft,chain,personal,boards,times,defaults,colors} from './game.js'
 import {net,selfID as id,people,rooms} from './network.js'
 import {reset,frame,reveal,fail,esc} from './effects.js'
 import {cue,isMuted,toggle,syncMusic,stopAll,introDurations} from './audio.js'
@@ -133,7 +133,7 @@ function dictionary(){
   $('#defs').innerHTML=result.map(w=>'<article>'+definition(w)+'</article>').join('')||'No results.'
  }
 }
-const tints={1:'#8f50bf',2:'#2a922c',3:'#00a950',5:'#008ccc',10:'#f00'}
+const tints={1:'#8f50bf',2:'#2a922c',3:'#00a950',5:'#008ccc',10:'#ff4444'}
 function settings(){
  const v=s?.cfg||defaults
  popup(s?'Room settings':'Create room','<form id="config">'+
@@ -224,7 +224,7 @@ function renderHistory(m,p,board){
  const list=$('#history')
  const history=personal.includes(m)?s.history.filter(e=>e.id===p.id):s.history
  let delay=0
- if(!board&&s.phase==='play'&&history.length&&(turns.includes(m)||m==='first_letter'||m==='last_letter')){
+ if(!board&&s.phase==='play'&&history.length&&wordReveals.includes(m)){
   delay=history[0].t+history[0].sec*125-clock()
  }
  if(delay>0)historyTimer=setTimeout(()=>{if(s&&view==='play')renderHistory(m,shown(),board)},delay+2)
@@ -325,13 +325,13 @@ function animate(now){
  requestAnimationFrame(animate)
  syncMusic(s,clock())
  if(view!=='play'||!s)return
- const t=clock(),left=s.phase==='play'?Math.max(0,(s.end-t)/1000):s.phase==='over'?0:s.cfg.time
+ const t=clock(),left=s.phase==='play'?roundLeft(s,t):s.phase==='over'?0:s.cfg.time
  const turn=s.phase!=='play'?0:s.hold?s.turnLeft:Math.max(0,(s.deadline-t)/1000)||0
  for(const [key,value,max] of [['turn',turn,s.turnLen||1],['round',left,s.cfg.time]]){
   const b=$('#'+key+'bar'),width=Math.min(100,100*value/max)+'%'
   b.firstChild.style.width=width;b.lastChild.style.left='max(42px,'+width+')';b.lastChild.textContent=value.toFixed(1)+'s'
  }
- $('#roundbar').classList.toggle('urgent',s.phase==='play'&&left<=10)
+ $('#roundbar').classList.toggle('urgent',s.phase==='play'&&left<=5)
  frame(now,$('#word'),prompt(),s)
 }
 function update(e={}){
@@ -350,7 +350,7 @@ function update(e={}){
   return
  }
  if(e.type==='word'&&(!personal.includes(s.cfg.mode)||e.id===shown().id)){
-  reveal(e,s,turns.includes(s.cfg.mode)||['first_letter','last_letter'].includes(s.cfg.mode))
+  reveal(e,s,wordReveals.includes(s.cfg.mode))
  }
  if(e.type==='chat'){messages();return}
  if(s.phase==='waiting')waiting()

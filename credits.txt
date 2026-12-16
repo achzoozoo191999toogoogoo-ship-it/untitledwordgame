@@ -15,6 +15,12 @@ McCrae et al.: https://aclanthology.org/2019.gwc-1.31/
 
 Dictionary extensions supplied by UWG. Sources include Wikidata, Wikipedia, Fandom, PubChem, and Roblox API names.
 
+NanumBarunGothic Regular (unmodified, from the supplied archive)
+Copyright (c) 2013 NHN Corporation. All rights reserved. Font designed by FONTRIX Inc.
+Reserved Font Names: NanumBarunGothic, Naver NanumBarunGothic.
+https://hangeul.naver.com/font
+SIL Open Font License 1.1 (see below).
+
 @fontsource/arimo
 Copyright 2020 The Arimo Project Authors (https://github.com/googlefonts/arimo) Arimo-Italic[wght].ttf: Copyright 2020 The Arimo Project Authors (https://github.com/googlefonts/arimo)
 

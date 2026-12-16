@@ -10,8 +10,11 @@ export const boards=['word_mix','drawing_quiz','calculation_crossword','word_rai
 export const personal=['calculation_relay','chain_battle','word_rain']
 export const chain=['normal','word_battle','all_words','reverse_chain','middle_chain','word_overlap','reverse_overlap']
 export const turns=chain.concat('five_letter_relay','calculation_battle','369')
+export const wordReveals=turns.concat('first_letter','last_letter')
+export const roundLeft=(s,t)=>Math.max(0,s.end-Math.max(t,s.pauseUntil||0))/1000
 export const colors=['#4697eb','#e66779','#5bb774','#b47edf','#e8a33e','#39b9ba','#e174cc','#94a246','#ed7c41','#5b68ea']
-export const seconds=t=>(150-14*[95,81,68,56,45,35,26,18,11,5].filter(x=>t<x).length)/10
+export const segment=t=>[95,81,68,56,45,35,26,18,11,5].filter(x=>t<x).length
+export const seconds=t=>(150-14*segment(t))/10
 const headers=['a i','at by in','cat sun sky','word play game','palsy words plays round','planet puzzle','journey players','building wordplay','adventure lettering','friendship playground']
 const alphabet='abcdefghijklmnopqrstuvwxyz'
 const waits=[[6,8],[4,6],[3,4],[2,3],[0,0],[0,0],[0,0]]
@@ -78,7 +81,7 @@ export class Match {
  }
  launch(t){
   const s=this.s,m=this.mode,l=s.letter
-  s.phase='play';s.end=t+s.cfg.time*1000;s.began=t;s.turnLen=seconds(s.cfg.time)
+  s.phase='play';s.end=t+s.cfg.time*1000;s.pauseUntil=0;s.began=t;s.turnLen=seconds(s.cfg.time)
   const active=this.active
   if(!active.length)return this.finish(t)
   if(m==='word_battle')s.topic=choice(s.cfg.topics.length?s.cfg.topics:Object.keys(lex.topics))
@@ -166,7 +169,7 @@ export class Match {
  turn(t,p){
   const s=this.s
   if(!p)return this.finish(t)
-  s.turnBegan=t;s.turnRemaining=(s.end-t)/1000
+  s.turnBegan=t;s.turnRemaining=roundLeft(s,t)
   s.turn=p.id;s.turnLen=seconds(s.turnRemaining);s.deadline=Math.min(s.end,t+s.turnLen*1000);s.hold=0
   if(!chain.includes(this.mode))this.question(t)
   this.schedule(p,t)
@@ -218,7 +221,7 @@ export class Match {
    return false
   }
   const len=w.replace(/[^a-z0-9]/g,'').length,base=10+3*len+Math.floor(len*len/4)
-  const left=(s.end-t)/1000,sec=turn?s.turnLen:seconds(left)
+  const left=roundLeft(s,t),sec=turn?s.turnLen:seconds(left)
   const speed=Math.max(0,Math.min(1,turn?(s.deadline-t)/(sec*1000):left/s.cfg.time))
   const bonus=s.mission?(w.split(s.mission).length-1)*(s.cfg.double?40:20):0
   const score=base+Math.floor(base*speed*.4)+bonus+Math.min(20,personal.includes(m)?p.done:s.chain)*2
@@ -236,9 +239,17 @@ export class Match {
    for(const c of w)letters[letters.indexOf(c)]=''
    s.letters=letters.map(c=>c||choice(choice(common))).join('')
   }
-  if(turn){s.turnLeft=Math.max(0,(s.deadline-t)/1000);s.hold=t+sec*1000/6}
+  if(wordReveals.includes(m)){
+   // A new rush answer can replace a reveal. Count overlapping pauses only once.
+   const resume=t+sec*1000/6
+   const pause=Math.max(0,resume-Math.max(t,s.pauseUntil))
+   s.end+=pause
+   s.pauseUntil=Math.max(s.pauseUntil,resume)
+   if(turn){s.turnLeft=Math.max(0,(s.deadline-t)/1000);s.hold=resume}
+   else for(const [bot,at] of this.due)this.due.set(bot,at+pause)
+  }
   if(m==='typing_battle')this.question(t)
-  if(!turn)this.schedule(p,t)
+  if(!turn)this.schedule(p,Math.max(t,s.pauseUntil))
   this.emit('word',entry)
   if(['speed_quiz','scramble','initial_quiz','drawing_quiz'].includes(m)||m==='calculation_crossword'&&s.board.clues.every(c=>c.solved)){
    if(s.artist){const artist=s.players.find(x=>x.id===s.artist);if(artist)artist.points+=score}
