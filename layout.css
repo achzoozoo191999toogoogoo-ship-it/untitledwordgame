@@ -82,6 +82,23 @@ aside,#profile{border-right:1px solid #d2d2d2}
 #entry button{border:none;border-left:1px solid #e0e0e0;background:#eee;border-radius:0;color:#252525;font-weight:400;min-height:39px}
 #send{width:88px}
 .pref{display:grid;gap:8px}
+.adminTab{background:#ffc67f}
+.level.gm{color:#9b3191;font-weight:700}
+#admin{display:grid;gap:10px;min-width:0}
+#admin .adminNav{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px}
+#admin .adminNav button{padding:0 10px}
+#admin [aria-pressed=true]{color:#112e4e;background:#91c4f6;border-color:#6198d1}
+#admin [data-tool=signOut],#admin [data-tool=export]{margin-left:auto}
+#admin [data-tool=closeRoom]{background:#ffadad}
+#adminBody,#admin label,#admin .row strong{min-width:0}
+#admin .row button{flex-shrink:0}
+#admin input,#admin textarea{width:100%}
+#admin textarea{border:1px solid #c6cdd5;border-radius:6px;padding:7px 11px;resize:vertical;font:400 16px Source,Arial,sans-serif}
+#wordEditor{display:grid;gap:9px;border-block:1px solid #ddd;padding:12px 0}
+#customList{max-height:23dvh;overflow:auto;margin-top:6px}
+#customList small{display:block;overflow:hidden;text-overflow:ellipsis}
+#adminNote{font-size:15px;color:#114467;overflow-wrap:anywhere}
+#adminNote:empty{display:none}
 .waiting{background:#eee}
 .stage{background:#55a650 url(gamebg.png) repeat;background-size:250px 250px;isolation:isolate;overflow-x:hidden;overflow-y:auto;padding-inline:16px;scrollbar-width:thin}
 #shell.inroom:has(.stage){background:url(gamebg.png) 0 37px/250px 250px repeat}
@@ -99,8 +116,10 @@ aside,#profile{border-right:1px solid #d2d2d2}
 #name:empty{background:url(jjonose.png) center center/23px 6px no-repeat}
 @font-face{font-family:NanumBarunGothic;font-style:normal;font-weight:400;src:url(NanumBarunGothic.woff) format('woff');font-display:swap}
 .window{border-radius:10px;background:transparent;color:#eee}
+.plaque:not(.board) .window{max-width:486px;margin-inline:auto}
 #well{background:rgba(0,0,0,.7);padding:8px 5px}
 #word{top:8px;left:50%;transform:translateX(-50%);max-width:calc(100% - 10px);overflow:hidden;text-overflow:ellipsis;text-align:left;font:400 20px/23px NanumBarunGothic,Arimo,Arial,sans-serif;font-synthesis:none;text-shadow:none;-webkit-text-stroke:0}
+#word.fullBeat{max-width:100%}
 #word.wrong{color:#ff7777}
 #word mark{font:inherit;color:#66ff66}
 #word .glyph{display:inline-block;position:relative;vertical-align:top;width:20px;visibility:hidden;text-align:center}

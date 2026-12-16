@@ -1,4 +1,6 @@
 import icons from './icons.js'
+import * as admin from './admin.js'
+import {panel,renderRoom} from './admin-panel.js'
 import {profileArt,disc} from './art.js'
 import {lex,load,norm,range,random} from './dictionary.js'
 import {Match,modes,order,levels,turns,wordReveals,roundLeft,chain,personal,boards,times,defaults,colors} from './game.js'
@@ -12,6 +14,7 @@ const option=(v,label,sel,extra='')=>'<option value="'+esc(v)+'" '+(v===sel?'sel
 const me={id,name:localStorage.uwgName||'Player'+random(1000,9999),xp:Number(localStorage.uwgXP)||0}
 localStorage.uwgName=me.name
 const lvl=p=>{
+ if(p.id===id?admin.unlocked():s&&p.gm)return '<span class="level gm">GM</span>'
  const level=Math.floor(p.xp/250)
  return '<span class="level" style="color:'+['#126e85','#1a7735','#954b09','#873596','#af2459'][Math.floor(level/10)%5]+'">Lv. '+level+'</span>'
 }
@@ -41,7 +44,8 @@ function headers(){
  $('#shell').className=s?'inroom':'home'
  $('#actions').innerHTML=btn('info','','navicon','CircleHelp','Game info')+btn('prefs','','navicon','Wrench','Preferences')+btn('online','','navicon friends','UsersRound','Players')+btn('audio','','navicon mute',isMuted()?'VolumeX':'Volume2',isMuted()?'Enable sound':'Mute sound')+
  (!s?btn('create','Create room','createTab')+btn('quick','Quick join','quickTab')+btn('code','Room code','codeTab'):'')+btn('dict','Dictionary','dictTab')+
- (!s?btn('history','History','historyTab')+btn('rank','Ranking','rankTab','Trophy'):(s.phase==='waiting'?btn('watch',local()?.spec?'Join game':'Spectate','codeTab'):'')+btn('leave','Leave','leaveTab'))
+ (!s?btn('history','History','historyTab')+btn('rank','Ranking','rankTab','Trophy'):(s.phase==='waiting'?btn('watch',local()?.spec?'Join game':'Spectate','codeTab'):'')+btn('leave','Leave','leaveTab'))+
+ (admin.unlocked()?btn('admin','Admin','adminTab','KeyRound'):'')
  status()
 }
 const readStats=()=>JSON.parse(localStorage.uwgGames||'[]')
@@ -49,7 +53,7 @@ function info(){
  popup('Untitled Word Game','<p>'+lex.keys.length.toLocaleString('en-US')+' words · 23 game modes</p><p>Open English WordNet 2026 Plus + UWG</p><p><a href="credits.txt" target="_blank">Credits and licenses</a></p>')
 }
 function prefs(){
- popup('Preferences','<div class="pref">'+(s?'':btn('profile','Player name','','Pencil'))+btn('soundPref',isMuted()?'Enable sound':'Mute sound','','Volume2')+btn('motion',localStorage.uwgCalm==='1'?'Enable screen shake':'Disable screen shake')+'</div>')
+ popup('Preferences','<div class="pref">'+(s?'':btn('profile','Player name','','Pencil'))+btn('soundPref',isMuted()?'Enable sound':'Mute sound','','Volume2')+btn('motion',localStorage.uwgCalm==='1'?'Enable screen shake':'Disable screen shake')+btn('admin','Admin access','','KeyRound')+'</div>')
 }
 function online(){
  popup('Players',(s?s.players:[me,...people.values()]).map(p=>'<div class="row">'+lvl(p)+'<strong>'+esc(p.name)+'</strong>'+p.xp+' XP</div>').join(''))
@@ -92,7 +96,7 @@ function lobby(){
  main.className='lobby'
  main.innerHTML='<aside><div class="cap">'+icon('UsersRound')+'<span>Players [<b id="online"></b>]</span>'+btn('playerSort','Sort','','ArrowDownAZ')+'</div><div id="people"></div></aside>'+
  '<section class="rooms"><div class="cap">'+icon('List')+'<span id="roomCount">Rooms</span><div class="search">'+icon('Search')+'<input id="filter" placeholder="Find a room" aria-label="Find a room"></div>'+btn('sort','Sort','','ArrowDownAZ')+btn('refresh','Refresh','','RefreshCw')+'</div><div id="rooms"></div></section>'
- $('#profile').innerHTML='<div class="cap">'+icon('UserRound')+' My info</div><div class="profileInfo">'+profileArt+'<section><div>'+lvl(me)+' <strong>'+esc(me.name)+'</strong></div><span>'+readStats().length+' games</span><span>'+me.xp.toLocaleString('en-US')+' XP</span>'+btn('profile','Edit name')+'</section></div><div class="profileLevel">Level '+Math.floor(me.xp/250)+'</div><div class="xp"><i style="width:'+me.xp%250/2.5+'%"></i><b>'+me.xp.toLocaleString('en-US')+' / '+(me.xp-me.xp%250+250).toLocaleString('en-US')+'</b></div>'
+ $('#profile').innerHTML='<div class="cap">'+icon('UserRound')+' My info</div><div class="profileInfo">'+profileArt+'<section><div>'+lvl(me)+' <strong>'+esc(me.name)+'</strong></div><span>'+readStats().length+' games</span><span>'+me.xp.toLocaleString('en-US')+' XP</span>'+btn('profile','Edit name')+'</section></div><div class="profileLevel">'+(admin.unlocked()?'GM':'Level '+Math.floor(me.xp/250))+'</div><div class="xp"><i style="width:'+me.xp%250/2.5+'%"></i><b>'+me.xp.toLocaleString('en-US')+' / '+(me.xp-me.xp%250+250).toLocaleString('en-US')+'</b></div>'
  $('#filter').oninput=list
  list();controls()
 }
@@ -336,6 +340,8 @@ function animate(now){
 }
 function update(e={}){
  if(!s||!local())return
+ renderRoom(s,id,issue,icon)
+ if(e.type==='stopped'){reset();stopAll();clearTimeout(historyTimer)}
  if(e.type==='RoundStart'){reset();view='intro';clue=-1;prev=null}
  if(e.type==='GameStart'||e.type==='RoundStart'){
   stopAll();cue(e.type,'intro')
@@ -382,8 +388,8 @@ function broadcast(e){
 }
 function host(cfg){
  if(s)return
- game=new Match(cfg,[{...me}],broadcast)
- s=game.s;s.num=nextRoomNumber();offset=0
+ game=new Match(cfg,[{...me,gm:admin.unlocked()}],broadcast)
+ s=game.s;s.roomId=crypto.randomUUID();s.num=nextRoomNumber();offset=0
  notice(me.name+' opened the room.')
  net.open(null);game.emit('settings')
 }
@@ -402,6 +408,57 @@ function remove(who){
  if(s.phase==='play'&&(s.artist===who||s.players.filter(x=>!x.spec).length<2))game.finish(Date.now())
  game.emit('settings')
 }
+function offerWords(to){
+ const packet=admin.snapshot()
+ if(packet)net.send(to,{type:'words',packet})
+}
+function authChanged(){
+ if(!s)return lobby()
+ headers()
+ if(admin.unlocked())issue('identify').catch(err=>status(err.message))
+ else send({type:'lockAdmin'})
+}
+async function issue(action,target){
+ const room=s?.roomId
+ if(!room)throw Error('Room unavailable.')
+ const packet=await admin.command(room,id,action,target)
+ if(s?.roomId===room)send({type:'admin',packet})
+}
+async function moderate(actor,packet){
+ const match=game
+ const cmd=await admin.checkCommand(packet,s.roomId,actor)
+ if(!cmd||game!==match||!s.players.includes(actor))return
+ const player=s.players.find(p=>p.id===cmd.target)
+ switch(cmd.action){
+  case 'identify':
+   actor.gm=true
+   break
+  case 'mute':
+   if(!player||player===actor||player.bot!=null)return
+   player.muted=!player.muted
+   notice(player.name+(player.muted?' was muted.':' was unmuted.'))
+   break
+  case 'kick':
+   if(!player||player===actor||player.id===id)return
+   return remove(player.id)
+  case 'clearChat':
+   s.chat=[]
+   return game.emit('chat')
+  case 'endRound':
+   if(s.phase==='play')game.finish(Date.now())
+   return
+  case 'stop':
+   if(!['start','intro','play','over'].includes(s.phase))return
+   s.phase='waiting';s.turn=null;s.hold=0
+   for(const p of s.players){p.ready=false;p.lost=false}
+   notice('Game stopped by admin.')
+   return game.emit('stopped')
+  case 'closeRoom':
+   return leave()
+  default:return
+ }
+ game.emit('settings')
+}
 function receive(from,d){
  if(d.type==='lobby'){
   if(!s&&typeof d.text==='string'){
@@ -413,6 +470,7 @@ function receive(from,d){
  }
  if(!game){
   if(from!==net.host)return
+  if(d.type==='words')return admin.acceptWords(d.packet)
   if(d.type==='exit'){leave();status('Room closed.');return}
   if(d.type==='deny'){leave();status(d.reason);return}
   if(d.type==='line'&&s){
@@ -420,8 +478,13 @@ function receive(from,d){
    paintAll();return
   }
   if(d.type!=='state'||!d.s?.players?.some(p=>p.id===id))return
-  if(!s)offset=d.time-Date.now()
+  const joining=!s
+  if(joining)offset=d.time-Date.now()
   s=d.s;answer=d.answer;update(d.e)
+  if(joining){
+   offerWords(from)
+   if(admin.unlocked())issue('identify').catch(err=>status(err.message))
+  }
   return
  }
  const p=s.players.find(p=>p.id===from)
@@ -432,10 +495,14 @@ function receive(from,d){
   if(typeof d.user?.name!=='string')return
   s.players.push({id:from,name:d.user.name.slice(0,20),xp:Math.max(0,Math.min(1e12,Number(d.user.xp)||0))})
   notice(s.players.at(-1).name+' joined the room.')
+  offerWords(from)
   game.emit('settings')
   return
  }
  if(!p||p.bot!=null)return
+ if(d.type==='words')return admin.acceptWords(d.packet)
+ if(d.type==='admin')return moderate(p,d.packet)
+ if(d.type==='lockAdmin'){p.gm=false;game.emit('settings');return}
  if(d.type==='leave')return remove(from)
  if(d.type==='ready'&&s.phase==='waiting'){p.ready=!p.ready;game.emit('settings')}
  if(d.type==='spectate'&&s.phase==='waiting'){p.spec=!p.spec;p.ready=false;game.emit('settings')}
@@ -452,7 +519,7 @@ function receive(from,d){
   if(now-(bodies.get(from)||0)<65)return
   bodies.set(from,now)
  }
- if(d.type==='chat'&&typeof d.text==='string'){
+ if(d.type==='chat'&&!p.muted&&typeof d.text==='string'){
   s.chat.push({name:p.name,at:Date.now(),text:d.text.slice(0,280)})
   if(s.chat.length>50)s.chat.shift()
   game.emit('chat')
@@ -501,6 +568,7 @@ function addBot(bot=0){
 }
 const actions={
  info,prefs,online,rank:ranking,history:historyView,quick,
+ admin:()=>panel({popup,icon,room:()=>s,self:id,authChanged,issue},s&&admin.unlocked()?'room':'words'),
  motion:()=>{localStorage.uwgCalm=localStorage.uwgCalm==='1'?'0':'1';prefs()},
  soundPref:()=>{toggle();headers();prefs()},
  sort:()=>{az=!az;list()},playerSort:()=>{playerSort=!playerSort;list()},
@@ -551,7 +619,10 @@ $('#entry').onsubmit=e=>{
   lobbyChat.push({at:Date.now(),name:me.name,text})
   if(lobbyChat.length>50)lobbyChat.shift()
   messages();net.lobby(text)
- }else if(chatMode||local()?.spec||s.phase==='waiting'||s.artist===id||local()?.lost)send({type:'chat',text})
+ }else if(chatMode||local()?.spec||s.phase==='waiting'||s.artist===id||local()?.lost){
+  if(local()?.muted)return status('You are muted in this room.')
+  send({type:'chat',text})
+ }
  else if(s.phase==='play')send({type:'submit',text,clue})
 }
 net.start(()=>({...me,hostedRoom:game?.s.num}),receive,()=>{
@@ -569,8 +640,13 @@ const loading=$('#loading')
 $('#skip').onclick=()=>loading.hidden=true
 const roomLink=new URLSearchParams(location.hash.slice(1)).get('room')
 if(roomLink){history.replaceState(null,'',location.pathname);code(roomLink)}
-load(msg=>loading.firstChild.textContent=msg).then(()=>{
- $('#wordcount').textContent=lex.keys.length.toLocaleString('en-US')+' words'
+load(msg=>loading.firstChild.textContent=msg).then(async()=>{
+ await admin.startWords(()=>{
+  $('#wordcount').textContent=lex.keys.length.toLocaleString('en-US')+' words'
+  if(game){
+   for(const p of s.players)if(p.id!==id&&p.bot==null)offerWords(p.id)
+  }else if(net.host)offerWords(net.host)
+ })
  ready=true;loading.firstChild.textContent='Finished loading.'
  loading.classList.add('finished')
  setTimeout(()=>loading.hidden=true,1480)

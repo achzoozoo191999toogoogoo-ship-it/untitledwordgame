@@ -53,14 +53,26 @@ export function frame(now,label,prompt,s){
    if(f.slots){
     shortWord(label,f,count)
     label.style.fontSize=size+'px'
-   }else drawText(label,f.word,s.mission,size,count)
+   }else{
+    // Only words that fit at rest can pulse into the 5px side padding.
+    if(f.beat&&f.fits==null){
+     drawText(label,f.word,f.mission)
+     f.fits=label.scrollWidth<=label.clientWidth
+    }
+    drawText(label,f.word,f.mission,size,count)
+   }
    visible=true
   }
   if(a>=16*f.ms&&f.beat)fx=null
  }
  if(!label)return
  const bad=rejected&&now-rejected.t<2000&&s.phase==='play'
- label.className=bad?'wrong'+(Math.floor((now-rejected.t)/250)%2?'':' strike'):s.phase==='over'&&s.example?'example':visible&&fx?.slots&&!fx.beat?'beforeBeat':''
+ let state=''
+ if(bad)state='wrong'+(Math.floor((now-rejected.t)/250)%2?'':' strike')
+ else if(s.phase==='over'&&s.example)state='example'
+ else if(visible&&fx.slots&&!fx.beat)state='beforeBeat'
+ else if(visible&&fx.fits)state='fullBeat'
+ label.className=state
  if(bad)drawText(label,(s.cfg.mode.startsWith('calculation')?'Incorrect: ':'Invalid: ')+rejected.w)
  else if(!visible)drawText(label,prompt)
 }

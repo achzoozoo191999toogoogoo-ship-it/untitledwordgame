@@ -1,0 +1,136 @@
+import {lex,norm,has} from './dictionary.js'
+
+const publicKey='MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEBuSXyBZuCslFLaCBnwRR+7XCuIPFLO3RSdXPPL5Tj5p6PXjJMXJw0iO3YwnKml9z4pgq/5mo3sOGq0SM6q34Iw=='
+const curve={name:'ECDSA',namedCurve:'P-256'}
+const algorithm={name:'ECDSA',hash:'SHA-256'}
+const bytes=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0))
+const encode=s=>new TextEncoder().encode(s)
+const verifier=crypto.subtle.importKey('spki',bytes(publicKey),curve,false,['verify'])
+let signer,sequence=0
+export const unlocked=()=>!!signer
+export function lock(){signer=null}
+
+export async function unlock(file){
+ if(!file||file.size>1024)throw Error('Invalid admin key.')
+ try{
+  const key=await crypto.subtle.importKey('pkcs8',await file.arrayBuffer(),curve,false,['sign'])
+  const challenge=crypto.getRandomValues(new Uint8Array(32))
+  const proof=await crypto.subtle.sign(algorithm,key,challenge)
+  if(!await crypto.subtle.verify(algorithm,await verifier,proof,challenge))throw Error()
+  signer=key
+ }catch{throw Error('Invalid admin key.')}
+}
+async function sign(data){
+ if(!signer)throw Error('Admin access required.')
+ const payload=JSON.stringify(data)
+ const proof=await crypto.subtle.sign(algorithm,signer,encode(payload))
+ return {payload,signature:btoa(String.fromCharCode(...new Uint8Array(proof)))}
+}
+async function verify(packet,limit){
+ if(typeof packet?.payload!=='string'||packet.payload.length>limit||typeof packet.signature!=='string'||packet.signature.length!==88)return
+ try{
+  if(await crypto.subtle.verify(algorithm,await verifier,bytes(packet.signature),encode(packet.payload)))return JSON.parse(packet.payload)
+ }catch{return}
+}
+
+// Bind every command to one connection in one particular room, never a display name.
+export function command(room,actor,action,target){
+ return sign({kind:'room',room,actor,action,target,seq:++sequence})
+}
+const received=new WeakMap()
+export async function checkCommand(packet,room,player){
+ const cmd=await verify(packet,1024)
+ if(cmd?.kind!=='room'||cmd.room!==room||cmd.actor!==player.id||!Number.isSafeInteger(cmd.seq)||cmd.seq<=(received.get(player)||0))return
+ received.set(player,cmd.seq)
+ return cmd
+}
+
+const storageKey='uwgSignedWords1'
+const maxSize=300000
+let version=0,latest=null,loaded=false,onChange
+let custom=new Map()
+export const entries=()=>Array.from(custom.values())
+export const snapshot=()=>latest
+const lists=new Map()
+function append(list,word){
+ if(!lists.has(list))lists.set(list,list.length)
+ list.push(word)
+}
+function validate(rows){
+ const next=new Map()
+ for(const {word,topic,definition} of rows){
+  if(typeof word!=='string'||word.length>1500||norm(word)!==word||!/^[a-z0-9]+(?: [a-z0-9]+)*$/.test(word))throw Error('Use English letters, numbers and spaces only.')
+  if(typeof topic!=='string'||!topic.trim()||topic.length>48||/[<>\u0000-\u001f]/.test(topic)||Object.hasOwn(Object.prototype,topic))throw Error('Invalid topic.')
+  if(typeof definition!=='string'||definition.length>500)throw Error('Definition is too long.')
+  if(!custom.has(word)&&has(word))throw Error(word+' is already in the built-in dictionary.')
+  next.set(word,{word,topic,definition})
+ }
+ return next
+}
+// Only remove the tails we appended; never rebuild the large bundled indexes.
+function install(next){
+ for(const [list,length] of lists)list.length=length
+ lists.clear()
+ for(const {word,topic,definition} of custom.values()){
+  lex.tags.delete(word)
+  if(definition)delete lex.defs[word]
+  if(!lex.topics[topic]?.length)delete lex.topics[topic]
+ }
+ custom=next
+ for(const {word,topic,definition} of custom.values()){
+  append(lex.keys,word)
+  append(lex.topics[topic]??=[],word)
+  lex.tags.set(word,[topic])
+  if(definition)lex.defs[word]=[definition]
+  if(word.includes(' '))continue
+  const first=word[0],index=lex.index[1]
+  append(index[first]??=[],word)
+  append(index['-'+word.at(-1)]??=[],word)
+  if(/^[a-z]{3,12}$/.test(word))append(lex.targets[first]??=[],word)
+ }
+}
+function apply(packet,data,next,editing){
+ if(data.version<=version)return false
+ try{localStorage.setItem(storageKey,JSON.stringify(packet))}
+ catch{if(editing)throw Error('Browser storage is full.')}
+ latest=packet
+ version=data.version
+ if(loaded)install(next)
+ onChange?.()
+ return true
+}
+export async function editWords(words,topic,definition,remove=false){
+ if(!loaded)throw Error('Dictionary is still loading.')
+ const next=new Map(custom)
+ if(!words.length)throw Error('Enter at least one word.')
+ for(const word of words){
+  if(remove)next.delete(word)
+  else next.set(word,{word,topic,definition})
+ }
+ const data={kind:'dictionary',version:Math.max(Date.now(),version+1),rows:Array.from(next.values())}
+ if(JSON.stringify(data).length>maxSize)throw Error('Custom dictionary is full.')
+ const checked=validate(data.rows)
+ const packet=await sign(data)
+ if(!apply(packet,data,checked,true))throw Error('Dictionary changed. Please retry.')
+}
+export async function acceptWords(packet){
+ if(!packet||packet.signature===latest?.signature)return
+ const data=await verify(packet,maxSize)
+ if(data?.kind!=='dictionary'||!Number.isSafeInteger(data.version)||data.version<=version||!Array.isArray(data.rows))return
+ let next
+ try{if(loaded)next=validate(data.rows)}catch{return}
+ apply(packet,data,next,false)
+}
+export async function startWords(change){
+ loaded=true
+ if(latest)install(validate(JSON.parse(latest.payload).rows))
+ onChange=change
+ addEventListener('storage',e=>{
+  if(e.key===storageKey&&e.newValue){
+   try{acceptWords(JSON.parse(e.newValue))}catch{}
+  }
+ })
+ try{await acceptWords(JSON.parse(localStorage.getItem(storageKey)))}catch{}
+ change()
+ fetch('uwg-words.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(acceptWords).catch(()=>{})
+}
