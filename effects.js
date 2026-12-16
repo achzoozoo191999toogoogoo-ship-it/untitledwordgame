@@ -1,4 +1,3 @@
-import {display} from './dictionary.js'
 export const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 import {cue} from './audio.js'
 import {segment} from './game.js'
@@ -6,9 +5,9 @@ import {segment} from './game.js'
 const beats=[[],[0],[0,4],[0,3,6],[0,3,4,6],[0,1,3,4,6],[0,1,3,4,5,6],[0,1,3,4,5,6,7],[0,1,2,3,4,5,6,7]]
 let fx,shake,rejected
 export function reset(){fx=shake=rejected=null;document.querySelector('main').style.transform=''}
-export function fail(w){rejected={t:performance.now(),w:display(w)};cue('Fail')}
+export function fail(w){rejected={t:performance.now(),w};cue('Fail')}
 export function reveal(e,s,show){
- const word=display(e.w),n=word.length,ms=e.sec*1000/96,slots=beats[n]
+ const word=e.w,n=word.length,ms=e.sec*1000/96,slots=beats[n]
  const beatAt=8*ms
  const t=performance.now(),num=segment(e.left)
  fx={t,word,n,ms,slots,beatAt,num,show,cursor:0,beat:false,mission:s.mission}
@@ -25,7 +24,7 @@ function shortWord(label,f,count){
 }
 export function drawText(label,raw,mission='',size=20,count=Infinity){
  // Keep the whole typed prefix in the DOM. Native ellipsis is recalculated at each beat size.
- const word=display(raw).slice(0,count)
+ const word=raw.slice(0,count)
  const text=mission&&word.includes(mission)?word.split(mission).map(esc).join('<mark>'+esc(mission)+'</mark>'):esc(word)
  if(label._text!==text){label._fx=null;label.innerHTML=text;label._text=text}
  label.style.fontSize=size+'px'

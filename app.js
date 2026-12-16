@@ -1,6 +1,6 @@
 import icons from './icons.js'
 import {profileArt,disc} from './art.js'
-import {lex,load,display,norm,range,random} from './dictionary.js'
+import {lex,load,norm,range,random} from './dictionary.js'
 import {Match,modes,order,levels,turns,wordReveals,roundLeft,chain,personal,boards,times,defaults,colors} from './game.js'
 import {net,selfID as id,people,rooms} from './network.js'
 import {reset,frame,reveal,fail,esc} from './effects.js'
@@ -22,7 +22,7 @@ const local=()=>s?.players.find(p=>p.id===id)
 const shown=()=>local()?.spec?s.players.find(p=>!p.spec&&p.id===watch)||s.players.find(p=>!p.spec)||local():local()
 const clock=()=>Date.now()+offset
 const roomNumber=n=>String(n).padStart(3,'0')
-const title=()=>!s?'Lobby':(Number.isInteger(s.num)?'['+roomNumber(s.num)+'] ':'')+esc(display(s.cfg.title))
+const title=()=>!s?'Lobby':(Number.isInteger(s.num)?'['+roomNumber(s.num)+'] ':'')+esc(s.cfg.title)
 function nextRoomNumber(){
  const used=new Set([...people.values()].map(p=>p.hostedRoom))
  let n=1
@@ -37,7 +37,7 @@ function status(message){
  if(message)errorTimer=setTimeout(()=>status(),3600)
 }
 function headers(){
- $('#account').textContent=display(me.name)
+ $('#account').textContent=me.name
  $('#shell').className=s?'inroom':'home'
  $('#actions').innerHTML=btn('info','','navicon','CircleHelp','Game info')+btn('prefs','','navicon','Wrench','Preferences')+btn('online','','navicon friends','UsersRound','Players')+btn('audio','','navicon mute',isMuted()?'VolumeX':'Volume2',isMuted()?'Enable sound':'Mute sound')+
  (!s?btn('create','Create room','createTab')+btn('quick','Quick join','quickTab')+btn('code','Room code','codeTab'):'')+btn('dict','Dictionary','dictTab')+
@@ -52,14 +52,14 @@ function prefs(){
  popup('Preferences','<div class="pref">'+(s?'':btn('profile','Player name','','Pencil'))+btn('soundPref',isMuted()?'Enable sound':'Mute sound','','Volume2')+btn('motion',localStorage.uwgCalm==='1'?'Enable screen shake':'Disable screen shake')+'</div>')
 }
 function online(){
- popup('Players',(s?s.players:[me,...people.values()]).map(p=>'<div class="row">'+lvl(p)+'<strong>'+esc(display(p.name))+'</strong>'+p.xp+' XP</div>').join(''))
+ popup('Players',(s?s.players:[me,...people.values()]).map(p=>'<div class="row">'+lvl(p)+'<strong>'+esc(p.name)+'</strong>'+p.xp+' XP</div>').join(''))
 }
 function historyView(){
  popup('Game history',readStats().map(r=>'<div class="row"><strong>'+esc(r.mode)+'</strong>'+esc(r.date)+' · +'+Number(r.score)+' XP</div>').join('')||'<p>No games played yet.</p>')
 }
 function ranking(){
  const rows=[me,...people.values()].sort((a,b)=>b.xp-a.xp)
- popup('Lobby ranking',rows.map((p,i)=>'<div class="row">#'+(i+1)+lvl(p)+'<strong>'+esc(display(p.name))+'</strong>'+p.xp+' XP</div>').join(''))
+ popup('Lobby ranking',rows.map((p,i)=>'<div class="row">#'+(i+1)+lvl(p)+'<strong>'+esc(p.name)+'</strong>'+p.xp+' XP</div>').join(''))
 }
 let az=false,playerSort=false
 const quick=()=>{
@@ -76,7 +76,7 @@ function messages(){
  const chat=s?.chat||lobbyChat,hash=(s?'r':'l')+chat.length+(chat.at(-1)?.text||'')
  if(hash===lastLog)return
  lastLog=hash
- $('#log').innerHTML=chat.map(x=>'<div><b>'+esc(display(x.name))+'</b><span>'+esc(display(x.text))+'</span><time>'+(x.at?new Date(x.at).toLocaleTimeString('en-US'):'')+'</time></div>').join('')
+ $('#log').innerHTML=chat.map(x=>'<div><b>'+esc(x.name)+'</b><span>'+esc(x.text)+'</span><time>'+(x.at?new Date(x.at).toLocaleTimeString('en-US'):'')+'</time></div>').join('')
  $('#log').scrollTop=$('#log').scrollHeight
 }
 function controls(){
@@ -92,7 +92,7 @@ function lobby(){
  main.className='lobby'
  main.innerHTML='<aside><div class="cap">'+icon('UsersRound')+'<span>Players [<b id="online"></b>]</span>'+btn('playerSort','Sort','','ArrowDownAZ')+'</div><div id="people"></div></aside>'+
  '<section class="rooms"><div class="cap">'+icon('List')+'<span id="roomCount">Rooms</span><div class="search">'+icon('Search')+'<input id="filter" placeholder="Find a room" aria-label="Find a room"></div>'+btn('sort','Sort','','ArrowDownAZ')+btn('refresh','Refresh','','RefreshCw')+'</div><div id="rooms"></div></section>'
- $('#profile').innerHTML='<div class="cap">'+icon('UserRound')+' My info</div><div class="profileInfo">'+profileArt+'<section><div>'+lvl(me)+' <strong>'+esc(display(me.name))+'</strong></div><span>'+readStats().length+' games</span><span>'+me.xp.toLocaleString('en-US')+' XP</span>'+btn('profile','Edit name')+'</section></div><div class="profileLevel">Level '+Math.floor(me.xp/250)+'</div><div class="xp"><i style="width:'+me.xp%250/2.5+'%"></i><b>'+me.xp.toLocaleString('en-US')+' / '+(me.xp-me.xp%250+250).toLocaleString('en-US')+'</b></div>'
+ $('#profile').innerHTML='<div class="cap">'+icon('UserRound')+' My info</div><div class="profileInfo">'+profileArt+'<section><div>'+lvl(me)+' <strong>'+esc(me.name)+'</strong></div><span>'+readStats().length+' games</span><span>'+me.xp.toLocaleString('en-US')+' XP</span>'+btn('profile','Edit name')+'</section></div><div class="profileLevel">Level '+Math.floor(me.xp/250)+'</div><div class="xp"><i style="width:'+me.xp%250/2.5+'%"></i><b>'+me.xp.toLocaleString('en-US')+' / '+(me.xp-me.xp%250+250).toLocaleString('en-US')+'</b></div>'
  $('#filter').oninput=list
  list();controls()
 }
@@ -102,12 +102,12 @@ function list(){
  $('#online').textContent=people.size+1
  const players=[me,...people.values()]
  if(playerSort)players.sort((a,b)=>a.name.localeCompare(b.name))
- $('#people').innerHTML=players.map(p=>'<div>'+lvl(p)+' <span>'+esc(display(p.name))+'</span></div>').join('')
+ $('#people').innerHTML=players.map(p=>'<div>'+lvl(p)+' <span>'+esc(p.name)+'</span></div>').join('')
  const items=Array.from(rooms,([key,r])=>({...r,key:'join:'+key,num:Number.isInteger(r.num)?roomNumber(r.num):'...'}))
  if(az)items.sort((a,b)=>a.name.localeCompare(b.name))
  $('#roomCount').textContent='Rooms ['+items.length+']'
  $('#rooms').innerHTML=items.filter(r=>norm(r.name+' '+modes[r.mode]+' '+r.num).includes(q)).map(r=>
- '<button class="room" data-act="'+r.key+'"><div class="roomNum"><i style="background:'+['#64fff0','#ff797b','#ffda65','#92e16b'][r.num%4]+'"></i>'+r.num+'</div><div class="info"><strong>'+esc(display(r.name))+'</strong><span>'+esc(modes[r.mode])+'</span><small>Rounds '+r.rounds+' &nbsp; '+r.time+'s</small></div><div class="roomEnd">'+r.count+' / '+r.capacity+icon(r.locked?'Lock':'LockOpen')+'</div></button>').join('')||'<p class="emptyRooms">'+(items.length?'No matching rooms.':'No rooms yet.')+'</p>'
+ '<button class="room" data-act="'+r.key+'"><div class="roomNum"><i style="background:'+['#64fff0','#ff797b','#ffda65','#92e16b'][r.num%4]+'"></i>'+r.num+'</div><div class="info"><strong>'+esc(r.name)+'</strong><span>'+esc(modes[r.mode])+'</span><small>Rounds '+r.rounds+' &nbsp; '+r.time+'s</small></div><div class="roomEnd">'+r.count+' / '+r.capacity+icon(r.locked?'Lock':'LockOpen')+'</div></button>').join('')||'<p class="emptyRooms">'+(items.length?'No matching rooms.':'No rooms yet.')+'</p>'
 }
 function profile(){
  popup('Player name','<form id="nameForm"><input required maxlength="20" pattern="[A-Za-z0-9_ ]+" value="'+esc(me.name)+'"><button class="blue">Save</button></form>')
@@ -119,8 +119,8 @@ function profile(){
  }
 }
 function definition(w){
- return '<b>'+esc(display(w))+'</b> '+(lex.tags.get(w)||[]).map(t=>'<span class="tag">&lt;'+esc(t)+'&gt;</span>').join(' ')+
- '<div>'+(Object.hasOwn(lex.defs,w)?lex.defs[w].map((d,i)=>'<span class="index">['+(i+1)+']</span> '+esc(display(d))).join('<br>'):'<em>No definition available</em>')+'</div>'
+ return '<b>'+esc(w)+'</b> '+(lex.tags.get(w)||[]).map(t=>'<span class="tag">&lt;'+esc(t)+'&gt;</span>').join(' ')+
+ '<div>'+(Object.hasOwn(lex.defs,w)?lex.defs[w].map((d,i)=>'<span class="index">['+(i+1)+']</span> '+esc(d)).join('<br>'):'<em>No definition available</em>')+'</div>'
 }
 function dictionary(){
  popup('Dictionary','<form id="dict"><input aria-label="Search a word" placeholder="Search a word" autocomplete="off"><button class="green">'+icon('Search')+'Search</button></form><small>'+lex.keys.length.toLocaleString('en-US')+' entries · Open English WordNet 2026 Plus + UWG</small><div id="defs"></div>')
@@ -180,7 +180,7 @@ function waiting(){
  main.innerHTML='<h2>'+title()+'</h2><p>'+modes[c.mode]+' · '+c.rounds+' rounds · '+c.time+'s'+(c.mission?' · '+(c.double?'Double mission':'Mission'):'')+(c.short?' · No long words':c.long?' · No short words':'')+(c.mode==='word_battle'?' · '+esc(c.topics.join(', ')||'Random topic'):'')+'</p><div class="tools">'+
  (own()?btn('add','Add bot','','Plus')+btn('invite','Invite','','UserPlus')+btn('settings','Settings','','Settings')+'<b></b>'+btn('start','Start game','blue','Play'):local().spec?'':btn('ready',local().ready?'Not ready':'Ready','green','Check'))+'</div>'+
  '<p>'+(count<2?'At least 2 players required':count+' players · '+(s.players.length-count)+' spectators')+'</p>'+
- s.players.map((p,i)=>'<div class="row">'+(p.bot!=null?icon('Bot'):lvl(p))+'<strong>'+esc(display(p.name))+'</strong><span>'+(p.spec?'Spectator':i===0?'Owner':p.bot!=null?own()?'':levels[p.bot]:p.ready?'Ready':'Waiting')+'</span>'+
+ s.players.map((p,i)=>'<div class="row">'+(p.bot!=null?icon('Bot'):lvl(p))+'<strong>'+esc(p.name)+'</strong><span>'+(p.spec?'Spectator':i===0?'Owner':p.bot!=null?own()?'':levels[p.bot]:p.ready?'Ready':'Waiting')+'</span>'+
  (own()&&p.bot!=null?'<select aria-label="Bot difficulty" data-bot="'+p.id+'">'+levels.map((l,n)=>option(n,l,p.bot)).join('')+'</select>':'')+
  (own()&&i?btn('remove:'+p.id,'','plain','X','Remove player'):'')+'</div>').join('')
 }
@@ -216,7 +216,7 @@ function stage(){
  $('#turnbar').hidden=!turns.includes(m)
  if(special)updateBoard(m,p)
  renderHistory(m,p,board)
- $('#players').innerHTML=s.players.filter(x=>!x.spec).map(q=>'<div data-id="'+esc(q.id)+'" class="player '+(q.lost?'lost':s.turn===q.id?'active':'')+'" '+(local()?.spec?'data-act="view:'+q.id+'"':'')+'>'+(m==='panel_flip'?'<i style="background:'+esc(q.color)+'"></i>':'')+lvl(q)+'<strong>'+esc(display(q.name))+'</strong><span>'+(m==='typing_battle'&&q.wpm?q.wpm+' WPM':m==='word_rain'?q.hp+' HP':m==='calculation_relay'?q.done+' correct':m==='panel_flip'?(q.tiles||0)+' tiles':'')+'</span><b>'+q.points+' XP</b></div>').join('')
+ $('#players').innerHTML=s.players.filter(x=>!x.spec).map(q=>'<div data-id="'+esc(q.id)+'" class="player '+(q.lost?'lost':s.turn===q.id?'active':'')+'" '+(local()?.spec?'data-act="view:'+q.id+'"':'')+'>'+(m==='panel_flip'?'<i style="background:'+esc(q.color)+'"></i>':'')+lvl(q)+'<strong>'+esc(q.name)+'</strong><span>'+(m==='typing_battle'&&q.wpm?q.wpm+' WPM':m==='word_rain'?q.hp+' HP':m==='calculation_relay'?q.done+' correct':m==='panel_flip'?(q.tiles||0)+' tiles':'')+'</span><b>'+q.points+' XP</b></div>').join('')
 }
 let historyTimer
 function renderHistory(m,p,board){
@@ -233,7 +233,7 @@ function renderHistory(m,p,board){
  if(board||!entries.length){list.replaceChildren();list.dataset.first='';return}
  if(previous===String(entries[0].no))return
  list.dataset.first=entries[0].no
- list.innerHTML=entries.map(e=>'<article title="'+esc(display(e.w))+'"><strong>'+esc(display(e.w))+'</strong><div>'+((lex.tags.get(e.w)||[]).map(t=>'<span class="tag">&lt;'+esc(t)+'&gt; </span>').join(''))+(Object.hasOwn(lex.defs,e.w)?'[1] '+esc(display(lex.defs[e.w][0])):'<em>No definition available</em>')+'</div></article>').join('')
+ list.innerHTML=entries.map(e=>'<article title="'+esc(e.w)+'"><strong>'+esc(e.w)+'</strong><div>'+((lex.tags.get(e.w)||[]).map(t=>'<span class="tag">&lt;'+esc(t)+'&gt; </span>').join(''))+(Object.hasOwn(lex.defs,e.w)?'[1] '+esc(lex.defs[e.w][0]):'<em>No definition available</em>')+'</div></article>').join('')
  list.scrollLeft=0
 }
 function prompt(){
@@ -261,7 +261,7 @@ function updateBoard(m,p){
   }
   for(const w of p.rain)if(!rain.querySelector('[data-id="'+Number(w.id)+'"]')){
    const el=document.createElement('b')
-   el.dataset.id=w.id;el.textContent=display(w.w);el.style.left=w.x+'%'
+   el.dataset.id=w.id;el.textContent=w.w;el.style.left=w.x+'%'
    el.style.animationDuration=w.end-w.t+'ms';el.style.animationDelay=w.t-clock()+'ms';rain.append(el)
   }
  }
@@ -315,7 +315,7 @@ function paintAll(){
 function results(){
  view='results';headers();controls()
  main.className='waiting'
- main.innerHTML='<h2>'+icon('Trophy')+' Game results</h2>'+s.players.filter(p=>!p.spec).sort((a,b)=>b.points-a.points).map((p,i)=>'<div class="row"><b>#'+(i+1)+'</b>'+lvl(p)+'<strong>'+esc(display(p.name))+'</strong>+'+p.points+' XP</div>').join('')
+ main.innerHTML='<h2>'+icon('Trophy')+' Game results</h2>'+s.players.filter(p=>!p.spec).sort((a,b)=>b.points-a.points).map((p,i)=>'<div class="row"><b>#'+(i+1)+'</b>'+lvl(p)+'<strong>'+esc(p.name)+'</strong>+'+p.points+' XP</div>').join('')
  if(localStorage.uwgLastGame!==s.game&&!local()?.spec){
   me.xp=local().xp;localStorage.uwgXP=String(me.xp);localStorage.uwgLastGame=s.game
   localStorage.uwgGames=JSON.stringify([{mode:modes[s.cfg.mode],score:local().points,date:new Date().toLocaleDateString('en-US')},...readStats()].slice(0,50))
@@ -345,7 +345,7 @@ function update(e={}){
  if(e.type==='Fail'){
   if(e.id===id||turns.includes(s.cfg.mode)){
    fail(e.w)
-   if(boards.includes(s.cfg.mode))status('Invalid: '+display(e.w))
+   if(boards.includes(s.cfg.mode))status('Invalid: '+e.w)
   }
   return
  }

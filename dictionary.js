@@ -41,10 +41,8 @@ export async function load(progress){
  lex.defs=await compressed('definitions')
 }
 export const has=w=>lex.base.has(w)||lex.tags.has(w)
-export const safe=w=>!/(?:fuck|shit|bitch|cunt|nigg[ae]|faggot|porn|asshole|pussy|dickhead|cock[s ]?uck|slut|whore|motherfucker)/i.test(w)
-export const display=w=>safe(w)?w:'#'.repeat(Math.min(w.length,50))
 export function target(letter,length=0,exclude=new Set(),long=false,short=false){
- const allowed=w=>!exclude.has(w)&&(!length||w.length===length)&&(!long||w.length>=10)&&(!short||w.length<=9)&&safe(w)
+ const allowed=w=>!exclude.has(w)&&(!length||w.length===length)&&(!long||w.length>=10)&&(!short||w.length<=9)
  const pool=lex.targets[letter]||[]
  const good=common.filter(w=>w.startsWith(letter)&&allowed(w))
  if(good.length&&Math.random()<.65)return choice(good)
@@ -57,7 +55,7 @@ export function target(letter,length=0,exclude=new Set(),long=false,short=false)
 export function candidate({required='',reverse=false,topic='',used,allow,cap,skill=0}){
  const order=Math.random()<.25?[1,0]:[0,1]
  const pools=topic?[lex.topics[topic]||[]]:order.map(i=>required?lex.index[i][(reverse?'-':'')+(reverse?required.at(-1):required[0]) ]||[]:i?lex.topics[choice(Object.keys(lex.topics))]:lex.keys)
- const valid=w=>w&&w.length<=cap&&!used.has(w)&&safe(w)&&allow(w)
+ const valid=w=>w&&w.length<=cap&&!used.has(w)&&allow(w)
  if(skill===0&&!topic){
   const easy=common.filter(valid)
   if(easy.length)return choice(easy)

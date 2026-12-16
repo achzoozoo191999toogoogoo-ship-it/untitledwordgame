@@ -1,4 +1,4 @@
-import {common,lex,norm,has,safe,choice,random,shuffle,range,target,candidate} from './dictionary.js'
+import {common,lex,norm,has,choice,random,shuffle,range,target,candidate} from './dictionary.js'
 import {elements,roman,problem,crossword} from './quiz.js'
 
 export const modes={normal:'Word Chain',word_battle:'Word Battle',all_words:'All words',reverse_chain:'Reverse Word Chain',middle_chain:'Middle Letter Chain',first_letter:'First Letter Rush',last_letter:'Last Letter Rush',typing_battle:'Word Typing Battle',chain_battle:'Chain Battle',scramble:'Scramble',initial_quiz:'Initial Quiz',panel_flip:'Word Panel Flip',word_rain:'Word Rain',five_letter_relay:'Five Letter Relay',drawing_quiz:'Drawing Quiz',word_mix:'Word Mix',word_overlap:'Word Overlap',reverse_overlap:'Reverse Word Overlap',speed_quiz:'Speed Quiz',calculation_battle:'Calculation Battle',calculation_relay:'Calculation Relay',calculation_crossword:'Calculation Crossword','369':'369'}
