@@ -15,20 +15,25 @@ const lvl=p=>{
  const level=Math.floor(p.xp/250)
  return '<span class="level" style="color:'+['#126e85','#1a7735','#954b09','#873596','#af2459'][Math.floor(level/10)%5]+'">Lv. '+level+'</span>'
 }
-const presets=[['normal','Word Chain',0],['first_letter','First Letter Rush',1],['scramble','Scramble',1],['typing_battle','Word Typing Battle',2],['word_rain','Word Rain',1],['calculation_battle','Calculation Battle',2]]
-for(const mode of order)if(!presets.some(row=>row[0]===mode))presets.push([mode,modes[mode],1])
 let game,s,offset=0,secret='',errorTimer,chatMode=false,answer='',view='',lastLog='',clue=-1,watch=null,lastLayout='',botNo=0,ready=false
 const lobbyChat=[]
 const own=()=>!!game
 const local=()=>s?.players.find(p=>p.id===id)
 const shown=()=>local()?.spec?s.players.find(p=>!p.spec&&p.id===watch)||s.players.find(p=>!p.spec)||local():local()
 const clock=()=>Date.now()+offset
-const title=()=>!s?'Lobby':esc(display(s.cfg.title))
+const roomNumber=n=>String(n).padStart(3,'0')
+const title=()=>!s?'Lobby':(Number.isInteger(s.num)?'['+roomNumber(s.num)+'] ':'')+esc(display(s.cfg.title))
+function nextRoomNumber(){
+ const used=new Set([...people.values()].map(p=>p.hostedRoom))
+ let n=1
+ while(used.has(n))n++
+ return n
+}
 function status(message){
  clearTimeout(errorTimer)
  $('#status').classList.toggle('toast',!!message)
  errorTimer=null
- $('#status').innerHTML='<i></i>'+ (message?esc(message):title()+' <b>·</b> '+(s?modes[s.cfg.mode]+' <b>·</b> '+s.players.length+' / '+s.cfg.capacity+' players':(people.size+1)+' player'+(people.size?'s':'')+' <b>·</b> '+(rooms.size+presets.length)+' rooms'))
+ $('#status').innerHTML='<i></i>'+ (message?esc(message):title()+' <b>·</b> '+(s?modes[s.cfg.mode]+' <b>·</b> '+s.players.length+' / '+s.cfg.capacity+' players':(people.size+1)+' player'+(people.size?'s':'')+' <b>·</b> '+rooms.size+' rooms'))
  if(message)errorTimer=setTimeout(()=>status(),3600)
 }
 function headers(){
@@ -59,7 +64,8 @@ function ranking(){
 let az=false,playerSort=false
 const quick=()=>{
  const open=[...rooms].find(([,r])=>!r.locked&&r.count<r.capacity)
- if(open)join(open[0]);else actions.preset(random(0,presets.length-1))
+ if(!open)return status('No open rooms available.')
+ join(open[0])
 }
 function popup(name,html){
  modal.innerHTML='<div class="modalHead"><h2>'+esc(name)+'</h2>'+btn('close','','plain','X','Close')+'</div>'+html
@@ -97,14 +103,11 @@ function list(){
  const players=[me,...people.values()]
  if(playerSort)players.sort((a,b)=>a.name.localeCompare(b.name))
  $('#people').innerHTML=players.map(p=>'<div>'+lvl(p)+' <span>'+esc(display(p.name))+'</span></div>').join('')
- let items=[]
- for(const [key,r] of rooms)items.push({...r,key:'join:'+key})
- presets.forEach(([mode,name,b],i)=>items.push({key:'preset:'+i,mode,name,bot:b,rounds:5,time:60,count:1,capacity:10}))
- items=items.map((r,i)=>({...r,num:100+items.length-i}))
+ const items=Array.from(rooms,([key,r])=>({...r,key:'join:'+key,num:Number.isInteger(r.num)?roomNumber(r.num):'...'}))
  if(az)items.sort((a,b)=>a.name.localeCompare(b.name))
  $('#roomCount').textContent='Rooms ['+items.length+']'
- $('#rooms').innerHTML=items.filter(r=>norm(r.name+' '+modes[r.mode]+' '+(levels[r.bot]||'')+' '+r.num).includes(q)).map(r=>
- '<button class="room" data-act="'+r.key+'"><div class="roomNum"><i style="background:'+['#64fff0','#ff797b','#ffda65','#92e16b'][r.num%4]+'"></i>'+r.num+'</div><div class="info"><strong>'+esc(display(r.name))+'</strong><span>'+esc(modes[r.mode])+(r.bot!=null?' / '+levels[r.bot]+' bot':'')+'</span><small>Rounds '+r.rounds+' &nbsp; '+r.time+'s</small></div><div class="roomEnd">'+r.count+' / '+r.capacity+icon(r.locked?'Lock':'LockOpen')+'</div></button>').join('')||'<p>No matching rooms.</p>'
+ $('#rooms').innerHTML=items.filter(r=>norm(r.name+' '+modes[r.mode]+' '+r.num).includes(q)).map(r=>
+ '<button class="room" data-act="'+r.key+'"><div class="roomNum"><i style="background:'+['#64fff0','#ff797b','#ffda65','#92e16b'][r.num%4]+'"></i>'+r.num+'</div><div class="info"><strong>'+esc(display(r.name))+'</strong><span>'+esc(modes[r.mode])+'</span><small>Rounds '+r.rounds+' &nbsp; '+r.time+'s</small></div><div class="roomEnd">'+r.count+' / '+r.capacity+icon(r.locked?'Lock':'LockOpen')+'</div></button>').join('')||'<p class="emptyRooms">'+(items.length?'No matching rooms.':'No rooms yet.')+'</p>'
 }
 function profile(){
  popup('Player name','<form id="nameForm"><input required maxlength="20" pattern="[A-Za-z0-9_ ]+" value="'+esc(me.name)+'"><button class="blue">Save</button></form>')
@@ -373,14 +376,14 @@ function broadcast(e){
   if(p.bot!=null||p.id===id)continue
   net.send(p.id,{type:'state',s,answer:p.id===s.artist?answer:'',time:Date.now(),e})
  }
- net.listing=s.phase==='waiting'?{name:s.cfg.title,mode:s.cfg.mode,count:s.players.length,capacity:s.cfg.capacity,time:s.cfg.time,rounds:s.cfg.rounds,locked:!!secret}:null
+ net.listing=s.phase==='waiting'?{num:s.num,name:s.cfg.title,mode:s.cfg.mode,count:s.players.length,capacity:s.cfg.capacity,time:s.cfg.time,rounds:s.cfg.rounds,locked:!!secret}:null
  if(s.phase==='waiting'||e.type==='GameStart')net.announce()
  update(e)
 }
 function host(cfg){
  if(s)return
  game=new Match(cfg,[{...me}],broadcast)
- s=game.s;offset=0
+ s=game.s;s.num=nextRoomNumber();offset=0
  notice(me.name+' opened the room.')
  net.open(null);game.emit('settings')
 }
@@ -458,6 +461,12 @@ function receive(from,d){
 }
 async function join(k,lock=''){
  if(s)return
+ if(/^\d{1,3}$/.test(k)){
+  const room=[...rooms].find(([,r])=>r.num===Number(k))
+  if(!room)return status('Room not found.')
+  k=room[0]
+  if(room[1].locked&&!lock)return code(roomNumber(room[1].num))
+ }
  status('Joining room…')
  try{await net.join(k,lock)}catch(e){net.close();status(e.message)}
 }
@@ -509,7 +518,6 @@ const actions={
   box.select()
   try{await navigator.clipboard.writeText(box.value);$('#link button').innerHTML=icon('Check')}catch{document.execCommand('copy')}
  },
- preset:i=>{const [mode,title,b]=presets[i];host({...defaults,mode,title});addBot(b)},
  join:k=>rooms.get(k)?.locked?code(k):join(k),
  view:k=>{watch=k;stage()},
  erase:()=>color='#ffffff',clear:()=>send({type:'stroke',line:null}),
@@ -546,7 +554,14 @@ $('#entry').onsubmit=e=>{
  }else if(chatMode||local()?.spec||s.phase==='waiting'||s.artist===id||local()?.lost)send({type:'chat',text})
  else if(s.phase==='play')send({type:'submit',text,clue})
 }
-net.start(()=>me,receive,()=>{if(!s){list();if(!errorTimer)status()}},who=>{if(game)remove(who);else if(net.host===who){leave();status('Room owner disconnected.')}})
+net.start(()=>({...me,hostedRoom:game?.s.num}),receive,()=>{
+ if(!s){list();if(!errorTimer)status()}
+ else if(game&&[...people].some(([key,p])=>p.hostedRoom===s.num&&key<id)){
+  // Break ties if two hosts opened rooms before receiving each other's presence.
+  s.num=nextRoomNumber()
+  game.emit('settings')
+ }
+},who=>{if(game)remove(who);else if(net.host===who){leave();status('Room owner disconnected.')}})
 lobby()
 setInterval(()=>game?.tick(),25)
 requestAnimationFrame(animate)

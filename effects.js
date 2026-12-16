@@ -2,14 +2,23 @@ import {display} from './dictionary.js'
 export const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 import {cue,segment} from './audio.js'
 const advances={a:11,b:11,c:10,d:11,e:11,f:6,g:11,h:11,i:4,j:4,k:10,l:4,m:16,n:11,o:12,p:11,q:11,r:7,s:10,t:7,u:11,v:10,w:14,x:10,y:10,z:10,' ':6,'.':6,'-':7}
-export function fit(w){
+export function fit(w,available=486){
  let width=0,end=0
  for(const [i,c] of [...w].entries()){
   width+=advances[c]||11
   if(width<=438)end=i+1
-  if(width>456)return w.slice(0,end)+'...'
+  if(width>456){w=w.slice(0,end)+'...';break}
  }
- return w
+ // Keep the desktop cutoffs. On narrower panels, trim the prefix, not the glyphs.
+ if(measure.measureText(w).width<=available)return w
+ const letters=Array.from(w.replace(/\.{3}$/,''))
+ let low=0,high=letters.length
+ while(low<high){
+  const mid=Math.ceil((low+high)/2)
+  if(measure.measureText(letters.slice(0,mid).join('')+'...').width<=available)low=mid
+  else high=mid-1
+ }
+ return letters.slice(0,low).join('')+'...'
 }
 const beats=[[],[0],[0,4],[0,3,6],[0,3,4,6],[0,1,3,4,6],[0,1,3,4,5,6],[0,1,3,4,5,6,7],[0,1,2,3,4,5,6,7],[0,1,2,3,4,5,6,7,8]]
 const measure=document.createElement('canvas').getContext('2d')
@@ -19,11 +28,9 @@ export function reset(){fx=shake=rejected=null;document.querySelector('main').st
 export function fail(w){rejected={t:performance.now(),w:display(w)};cue('Fail')}
 export function reveal(e,s,show){
  const word=display(e.w),n=word.length,ms=e.sec*1000/96,slots=beats[n]
- const full=fit(word),trunc=full!==word
- const width=slots?n*20:measure.measureText(full).width
  const end=slots?slots.at(-1)*ms:(n-1)*8*ms/n
  const t=performance.now(),num=segment(e.left)
- fx={t,word,n,ms,slots,end,full,trunc,width,num,show,cursor:0,beat:false,delay:n>=10?0:Math.max(7,250-27*Math.max(0,num-1)),mission:s.mission}
+ fx={t,word,n,ms,slots,end,num,show,cursor:0,beat:false,delay:n>=10?0:Math.max(7,250-27*Math.max(0,num-1)),mission:s.mission}
  if(n>10&&show&&localStorage.uwgCalm!=='1'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)shake={n,t}
  rejected=null
 }
@@ -40,18 +47,20 @@ function shortWord(label,f,count,pulse){
  }
  label.style.transform='translateX(-50%) scale('+(1+.05*pulse)+')'
 }
-export function drawText(label,raw,mission='',scale=1,origin=false,width=0){
- const w=display(raw),short=fit(w)
+export function drawText(label,raw,mission='',scale=1,count=Infinity){
+ const available=label.parentNode.clientWidth||486
+ if(label._raw!==raw||label._available!==available){
+  label._raw=raw;label._available=available
+  label._word=display(raw)
+  label._fit=fit(label._word,available)
+ }
+ const clipped=label._fit!==label._word&&count>label._fit.length-3
+ const short=clipped?label._fit:label._word.slice(0,count)
  const text=mission&&short.includes(mission)?short.split(mission).map(esc).join('<mark>'+esc(mission)+'</mark>'):esc(short)
  if(label._text!==text){label._fx=null;label.innerHTML=text;label._text=text}
- const available=label.parentNode.clientWidth||486
- const measured=width||measure.measureText(short).width||1
- const fitted=Math.min(available,measured>422?measured*1.15:measured)
- const base=fitted/measured
- label.style.transformOrigin=origin?'left center':'center'
- label.style.transform=(origin?'':'translateX(-50%) ')+'scaleX('+base+') scale('+scale+')'
- label.style.position='absolute'
- label.style.left=origin?'calc(50% - '+(fitted/2)+'px)':'50%'
+ label.style.transformOrigin=clipped?'left center':'center'
+ label.style.left='50%'
+ label.style.transform='translateX(-50%) scale('+scale+')'
 }
 export function frame(now,label,prompt,s){
  if(shake){
@@ -75,11 +84,7 @@ export function frame(now,label,prompt,s){
    const pulseAge=a/f.ms-8,local=pulseAge%2
    const pulse=pulseAge>=0&&pulseAge<6&&local<1?(1+Math.cos(Math.floor(local*6)*Math.PI/5))/2:0
    if(f.slots)shortWord(label,f,count,pulse)
-   else {
-    const max=.05
-    const partial=f.trunc&&count>f.full.length-3?f.full:f.word.slice(0,count)
-    drawText(label,partial,s.mission,1+max*pulse,f.trunc&&count===f.n,count===f.n?f.width:0)
-   }
+   else drawText(label,f.word,s.mission,1+.05*pulse,count)
    visible=true
   }
   if(a>=16*f.ms&&f.beat)fx=null
