@@ -48,7 +48,7 @@ export function panel({popup,icon,room,self,authChanged,issue},section='words'){
   '<button type="button" id="importWords">'+icon('Upload')+'Import .uwgdxe</button><input hidden type="file" id="wordFile" accept=".uwgdxe">'+
   '<a href="example.uwgdxe" download>Template</a></div></form>'+
   '<div class="adminNav"><strong id="customCount"></strong>'+tool('export',icon('Download'),'Export uwg-words.json')+
-  '<a target="_blank" rel="noopener noreferrer" href="https://github.com/achzoozoo191999toogoogoo-ship-it/untitledwordgame/upload/main" title="Publish uwg-words.json">GitHub upload</a></div>'+
+  '<a target="_blank" rel="noopener noreferrer" href="https://github.com/fleroxatin/untitledwordgame/upload/main" title="Publish uwg-words.json">GitHub upload</a></div>'+
   '<input id="wordSearch" type="search" aria-label="Search custom words" placeholder="Search custom words"><div id="customList"></div>'
  const form=$('#wordEditor'),f=form.elements,cancel=$('[data-tool="cancel"]')
  const upload=$('#importWords'),fileInput=$('#wordFile')

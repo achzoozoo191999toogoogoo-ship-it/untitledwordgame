@@ -1,7 +1,7 @@
 import {signAnnouncement} from './admin.js'
 
 const endpoint='https://uwg-rankings.russet-sugar-9640.chatgpt.site/announcement'
-const live=location.origin==='https://achzoozoo191999toogoogoo-ship-it.github.io'
+const live=location.origin==='https://fleroxatin.github.io'
 const key='uwgHiddenNotice'
 let current={version:0,message:''}
 let banner

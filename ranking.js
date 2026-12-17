@@ -15,7 +15,7 @@ async function profile(){
 }
 export function syncRank({name,xp}){
  if(signedIn())return saveXP(xp)
- if(location.origin!=='https://achzoozoo191999toogoogoo-ship-it.github.io')return
+ if(location.origin!=='https://fleroxatin.github.io')return
  const state=JSON.stringify([name,xp])
  if(state===lastSent)return pending
  lastSent=state
