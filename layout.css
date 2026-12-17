@@ -1,10 +1,25 @@
 body{--brand:58px;--ribbon:0px;background:#212121;color:#161616;min-height:100dvh;font:16px Source,Arial,sans-serif}
-body:before{content:'';position:fixed;inset:0;background:url(pattern.svg) repeat;opacity:.38;pointer-events:none}
+:root{background:#212121}
+body:before{content:'';position:fixed;inset:0;background:url(pattern.svg) repeat;opacity:.95;filter:brightness(.65);pointer-events:none}
 #brand,#ribbon,#shell{position:relative}
 #brand{height:var(--brand);max-width:1480px;display:flex;align-items:center;justify-content:space-between;margin:auto;padding:0 25px;color:#fff}
 h1{font-size:26px;font-weight:700;gap:.22em}
 h1 span{color:#ffce53}
-#account{font-size:18px;max-width:40%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#account{display:flex;align-items:center;gap:14px;font-size:18px;min-width:0;max-width:50%}
+#account strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#account button{color:#ffcf54;background:#161616;border:1px solid #565656;min-height:32px;font-size:15px;padding:0 12px;flex:none}
+dialog:has(#login){width:min(390px,94%)}
+#login,#login label,#login details[open]{display:grid;gap:12px;min-width:0}
+#login label{gap:5px}
+#login input{width:100%}
+#login .buttons,#login .loginName{display:flex;align-items:center;gap:10px;justify-content:flex-end}
+#login .loginName strong{margin-right:auto;overflow-wrap:anywhere}
+#login [role=alert]{color:#b31d25}
+#login [role=alert]:empty{display:none}
+#login summary{cursor:pointer;font-weight:600;color:#126e85}
+#login details[open] summary{margin-bottom:10px}
+#login details button{margin-top:8px;overflow-wrap:anywhere}
+@media(max-width:480px){#account{gap:5px}#account strong{display:none}#account button{font-size:14px;padding:0 9px}}
 #ribbon{display:block;width:100%;min-height:25px;border:0;border-radius:0;background:#efbb31;padding:2px 32px;text-align:center;line-height:1.25;font-size:17px;font-weight:700;overflow-wrap:anywhere}
 #ribbon .icon{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:16px;height:16px}
 #shell{margin:5px auto 0;width:min(1262px,calc(100% - 32px));max-height:820px;height:calc(100dvh - var(--brand) - var(--ribbon) - 17px);min-height:500px;grid-template-rows:37px minmax(0,1fr) clamp(174px,27dvh,250px);grid-template-columns:minmax(0,1fr);background:transparent;box-shadow:none}
@@ -122,18 +137,18 @@ footer{background:white}
  .resultTools{float:none;margin-bottom:6px}
 }
 .room:disabled{cursor:default}
-dialog:has(#quickJoin,#dict){background:#eee;color:#151515;border:1px solid #bbb;border-bottom-color:#333;padding:7px;width:min(540px,96%);border-radius:13px;box-shadow:0 1px 1px #0002;font-size:16px}
-dialog:has(#quickJoin){width:min(390px,96%)}
-dialog:has(#quickJoin,#dict)::backdrop{background:#0001}
-dialog:has(#quickJoin,#dict) .modalHead{height:23px;background:#ddd;border-radius:7px;margin:0 0 10px;padding:0 5px;box-shadow:0 1px 1px #bbb}
-dialog:has(#quickJoin,#dict) .modalHead h2{font-size:14px;font-weight:400}
-dialog:has(#quickJoin,#dict) .modalHead button{min-height:20px;height:20px;width:22px;padding:0}
-dialog:has(#quickJoin,#dict) .modalHead button:before{content:"";width:15px;height:15px;background:#f45656;border-radius:50%}
-dialog:has(#quickJoin,#dict) .modalHead .icon{display:none}
+dialog:has(#quickJoin,#dict,#config){background:#eee;color:#151515;border:1px solid #bbb;border-bottom-color:#333;padding:7px;width:min(540px,96%);border-radius:13px;box-shadow:0 1px 1px #0002;font-size:16px}
+dialog:has(#quickJoin,#config){width:min(390px,96%)}
+dialog:has(#quickJoin,#dict,#config)::backdrop{background:#0001}
+dialog:has(#quickJoin,#dict,#config) .modalHead{height:23px;background:#ddd;border-radius:7px;margin:0 0 10px;padding:0 5px;box-shadow:0 1px 1px #bbb}
+dialog:has(#quickJoin,#dict,#config) .modalHead h2{font-size:14px;font-weight:400}
+dialog:has(#quickJoin,#dict,#config) .modalHead button{min-height:20px;height:20px;width:22px;padding:0}
+dialog:has(#quickJoin,#dict,#config) .modalHead button:before{content:"";width:15px;height:15px;background:#f45656;border-radius:50%}
+dialog:has(#quickJoin,#dict,#config) .modalHead .icon{display:none}
 #dict,#quickJoin{margin:0;display:grid;gap:9px}
 #dict{grid-template-columns:116px minmax(0,1fr);align-items:center}
 #dict label{font-weight:400;font-size:16px;text-align:center}
-#dict input,#quickJoin select{height:32px;border-radius:13px;border:1px solid #aaa;padding:3px 7px;font-size:16px;font-weight:400}
+#dict input,#quickJoin select,#config input:not([type=checkbox]),#config select{height:32px;border-radius:13px;border:1px solid #aaa;padding:3px 7px;font-size:16px;font-weight:400}
 #dict input{margin-right:30px}
 #defs{grid-column:1/-1;height:min(244px,46dvh);min-height:110px;background:#111;color:#bbb;line-height:1.25;padding:2px;overflow-y:scroll;overflow-wrap:anywhere;scrollbar-color:#aaa #eee;scrollbar-width:thin}
 #defs .tag{color:#8acfff;font-weight:400}
@@ -153,6 +168,24 @@ dialog:has(#quickJoin,#dict) .modalHead .icon{display:none}
 .ruleRow input{margin:2px 0 0}
 #quickJoin output{text-align:center;padding:12px 0}
 #quickJoin .dialogActions{margin-inline:6px}
+#config{--label:112px;--space:12px;margin:0;gap:8px;min-height:min(476px,80dvh)}
+#config .modeRow{grid-template-columns:var(--label) minmax(0,1fr);gap:var(--space)}
+#config .modeRow>input,#config select{width:100%}
+#modeSample{white-space:pre-line;margin:-5px 0 0 calc(var(--label) + var(--space));font-size:15px;line-height:1.12;min-height:47px}
+#config .checks{grid-template-columns:1fr 1fr;gap:10px 5px;margin-top:4px}
+#config .checks label,#config fieldset label{font-size:15px;font-weight:400;line-height:18px;text-align:left;overflow-wrap:anywhere}
+#config fieldset{min-width:0;margin:0;padding:7px;grid-template-columns:repeat(2,minmax(0,1fr));border-color:#bbb}
+#config input[type=checkbox]{width:15px;height:15px;margin:0 1px}
+#config .dialogActions{margin:auto 6px 2px}
+#config #warning:empty{display:none}
+@media(max-width:400px){
+ #config{--label:89px;--space:6px}
+ #config .checks{grid-template-columns:1fr;gap:7px}
+ #config .modeRow{font-size:15px}
+ #config fieldset{max-height:clamp(95px,calc(92dvh - 560px),175px)}
+ #config:has(#topics:not([hidden])){gap:6px}
+ #config:has(#topics:not([hidden])) #modeSample{min-height:36px}
+}
 .bookSearch,.rankTools,.pages,#savedWords article>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .bookSearch input{flex:1;min-width:0}
 .bookWord{padding:0;background:transparent;color:#184c7a;border:0;text-align:left;overflow-wrap:anywhere;min-width:0}
@@ -161,6 +194,7 @@ dialog:has(#quickJoin,#dict) .modalHead .icon{display:none}
 .rankRow{display:flex;align-items:center;gap:9px;padding:10px 5px;font-variant-numeric:tabular-nums}
 .rankRow:nth-child(odd){background:#edf2f6}
 .rankRow strong{flex:1;min-width:0}
+.rankRow small{font-weight:400;color:#636b76}
 .rankRow b{min-width:34px}
 .rankRow:first-child b{color:#926100}
 @media(max-width:670px){

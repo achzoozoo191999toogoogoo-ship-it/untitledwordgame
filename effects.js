@@ -3,6 +3,7 @@ import {cue} from './audio.js'
 import {segment} from './game.js'
 // Each slot represents one of the first eight ticks of a 96-tick turn.
 const beats=[[],[0],[0,4],[0,3,6],[0,3,4,6],[0,1,3,4,6],[0,1,3,4,5,6],[0,1,3,4,5,6,7],[0,1,2,3,4,5,6,7]]
+beats[9]=Array.from({length:9},(_,i)=>i*8/9)
 let fx,shake,rejected
 function setShake(px){
  const shell=document.querySelector('#shell')
@@ -19,7 +20,7 @@ export function reveal(e,s,show,t=performance.now()){
  if(n>=10&&show&&localStorage.uwgCalm!=='1'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)shake={n,t}
  rejected=null
 }
-// Only the first eight word lengths have fixed-width letter slots.
+// Short words keep separate letter slots through the beat.
 function shortWord(label,f,count,age){
  if(label._fx!==f){
   label._fx=f;label._text=null

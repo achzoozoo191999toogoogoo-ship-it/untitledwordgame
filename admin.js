@@ -10,20 +10,24 @@ let signer,sequence=0
 export const unlocked=()=>!!signer
 export function lock(){signer=null}
 
-export async function unlock(file){
+async function readKey(file){
  if(!file||file.size>1024)throw Error('Invalid admin key.')
  try{
   const key=await crypto.subtle.importKey('pkcs8',await file.arrayBuffer(),curve,false,['sign'])
   const challenge=crypto.getRandomValues(new Uint8Array(32))
   const proof=await crypto.subtle.sign(algorithm,key,challenge)
   if(!await crypto.subtle.verify(algorithm,await verifier,proof,challenge))throw Error()
-  signer=key
+  return key
  }catch{throw Error('Invalid admin key.')}
 }
-async function sign(data){
- if(!signer)throw Error('Admin access required.')
+export async function unlock(file){signer=await readKey(file)}
+export async function ownerCertificate(identity,file){
+ return sign({kind:'uwg-gm-v1',identity},signer||await readKey(file))
+}
+async function sign(data,key=signer){
+ if(!key)throw Error('Admin access required.')
  const payload=JSON.stringify(data)
- const proof=await crypto.subtle.sign(algorithm,signer,encode(payload))
+ const proof=await crypto.subtle.sign(algorithm,key,encode(payload))
  return {payload,signature:btoa(String.fromCharCode(...new Uint8Array(proof)))}
 }
 async function verify(packet,limit){

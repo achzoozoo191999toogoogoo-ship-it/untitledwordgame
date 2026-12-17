@@ -1,3 +1,4 @@
+import {checkBadge} from './account.js'
 const uid=()=>crypto.randomUUID().slice(0,8)
 const prefix='uwg26-'
 const peers=new Map()
@@ -18,7 +19,18 @@ export const net={
    if(!d||d.from===selfID||d.to&&d.to!==selfID)return
    if(d.type==='present'){
     if(!people.has(d.from))sendPresence()
-    people.set(d.from,{...d.user,time:Date.now()})
+    const old=people.get(d.from)
+    const person={...d.user,id:d.from,time:Date.now(),gm:false}
+    people.set(d.from,person)
+    if(person.owner){
+     const cached=old?.name===person.name&&old.badge
+     person.badge=cached||checkBadge(d.from,person.name)
+     person.gm=!!cached&&old.gm
+     if(!cached)person.badge.then(ok=>{
+      const current=people.get(d.from)
+      if(current?.badge===person.badge&&ok){current.gm=true;refresh()}
+     })
+    }
     if(d.room)rooms.set(d.from,d.room);else rooms.delete(d.from)
     refresh()
    }else if(d.type==='bye'){

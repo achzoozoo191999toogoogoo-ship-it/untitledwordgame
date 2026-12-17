@@ -1,5 +1,6 @@
 import {localData} from './storage.js'
 import {esc} from './effects.js'
+import {signedIn,saveXP} from './account.js'
 
 const endpoint='https://uwg-rankings.russet-sugar-9640.chatgpt.site/players'
 const base64=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes)))
@@ -13,6 +14,7 @@ async function profile(){
  return {key:base64(await crypto.subtle.exportKey('raw',pair.publicKey)),privateKey:pair.privateKey}
 }
 export function syncRank({name,xp}){
+ if(signedIn())return saveXP(xp)
  if(location.origin!=='https://achzoozoo191999toogoogoo-ship-it.github.io')return
  const state=JSON.stringify([name,xp])
  if(state===lastSent)return pending
@@ -43,7 +45,7 @@ export function ranking({popup,icon},me){
    if(!r.ok)throw Error()
    const {total,players}=await r.json()
    root.querySelector('strong').textContent='All players ('+total.toLocaleString('en-US')+')'
-   list.innerHTML=players.map((p,i)=>'<div class="rankRow"><b>#'+(page*100+i+1)+'</b><span class="level">Lv. '+Math.floor(p.xp/250)+'</span><strong>'+esc(p.name)+'</strong><span>'+Number(p.xp).toLocaleString('en-US')+' XP</span></div>').join('')||'No ranked players yet.'
+   list.innerHTML=players.map((p,i)=>'<div class="rankRow"><b>#'+(page*100+i+1)+'</b>'+(p.gm?'<span class="level gm">GM</span>':'<span class="level">Lv. '+Math.floor(p.xp/250)+'</span>')+'<strong>'+esc(p.name)+(p.guest?' <small>Guest</small>':'')+'</strong><span>'+Number(p.xp).toLocaleString('en-US')+' XP</span></div>').join('')||'No ranked players yet.'
    list.scrollTop=0
    pages.hidden=total<=100
    pages.querySelector('span').textContent=(page+1)+' / '+Math.ceil(total/100)

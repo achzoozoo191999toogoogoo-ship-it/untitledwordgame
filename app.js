@@ -4,6 +4,7 @@ import {audioRate} from './audio.js'
 import {quick,refreshQuick,dictionary,wordbook} from './menus.js'
 import {ranking,syncRank} from './ranking.js'
 import * as admin from './admin.js'
+import * as account from './account.js'
 import {panel,renderRoom} from './admin-panel.js'
 import * as announcements from './announcements.js'
 import {profileArt,disc,editPicture,myPicture,pictureOK,portrait} from './art.js'
@@ -16,10 +17,13 @@ const $=s=>document.querySelector(s),main=$('main'),modal=$('dialog'),input=$('#
 const icon=k=>'<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">'+icons[k].map(([tag,attrs])=>'<'+tag+' '+Object.entries(attrs).map(([k,v])=>k+'="'+v+'"').join(' ')+'/>').join('')+'</svg>'
 const btn=(key,text,cls='',tool='',title='')=>'<button type="button" data-act="'+key+'" class="'+cls+'" '+(title?'title="'+esc(title)+'" aria-label="'+esc(title)+'"':'')+'>'+(tool?icon(tool):'')+text+'</button>'
 const option=(v,label,sel,extra='')=>'<option value="'+esc(v)+'" '+(v===sel?'selected':'')+' '+extra+'>'+esc(label)+'</option>'
-const me={id,name:localStorage.uwgName||'Player'+random(1000,9999),xp:Number(localStorage.uwgXP)||0}
-localStorage.uwgName=me.name
+localStorage.uwgName||='Player'+random(1000,9999)
+let loginError=''
+const me={id,...await account.resume(id).catch(err=>{loginError=err.message;return account.guest()})}
+const isGM=()=>admin.unlocked()||account.owner()
+const isOwner=p=>(!movie&&p.id===id)?isGM():!!p.gm
 const lvl=p=>{
- if(!movie&&p.id===id?admin.unlocked():s&&p.gm)return '<span class="level gm">GM</span>'
+ if(isOwner(p))return '<span class="level gm">GM</span>'
  const level=Math.floor(p.xp/250)
  return '<span class="level" style="color:'+['#126e85','#1a7735','#954b09','#873596','#af2459'][Math.floor(level/10)%5]+'">Lv. '+level+'</span>'
 }
@@ -46,7 +50,7 @@ function status(message){
  if(message)errorTimer=setTimeout(()=>status(),3600)
 }
 function headers(){
- $('#account').textContent=me.name
+ $('#account').innerHTML='<strong>'+esc(me.name)+'</strong>'+(!s?btn('account',account.signedIn()?'Account':'Log in','','UserRound'):'')
  $('#shell').className=s?'inroom':'home'
  if(movie){
   $('#actions').innerHTML=btn('audio','','navicon mute',isMuted()?'VolumeX':'Volume2',isMuted()?'Enable sound':'Mute sound')+btn('dict','Dictionary','dictTab')+btn('saveReplay','Download','historyTab','Download')+btn('leave','Exit replay','leaveTab')
@@ -62,12 +66,21 @@ function headers(){
  actions+(admin.unlocked()?btn('admin','Admin','adminTab','KeyRound'):'')
  status()
 }
-const readStats=()=>JSON.parse(localStorage.uwgGames||'[]')
+const readStats=()=>JSON.parse(localStorage[account.profileKey('uwgGames')]||'[]')
+function syncProfile(){
+ syncRank(me)?.catch(err=>status(err.message))
+}
+function changeAccount(profile){
+ Object.assign(me,profile)
+ lobby()
+ net.announce()
+ syncProfile()
+}
 function info(){
  popup('Untitled Word Game','<p>'+lex.keys.length.toLocaleString('en-US')+' words · 23 game modes</p><p>Open English WordNet 2026 Plus + UWG</p><p><a href="credits.txt" target="_blank">Credits and licenses</a></p>')
 }
 function prefs(){
- popup('Preferences','<div class="pref">'+(s?'':btn('profile','Player name','','Pencil')+btn('picture','Profile picture','','UserRound'))+btn('soundPref',isMuted()?'Enable sound':'Mute sound','','Volume2')+btn('motion',localStorage.uwgCalm==='1'?'Enable screen shake':'Disable screen shake')+
+ popup('Preferences','<div class="pref">'+(s?'':btn('account',account.signedIn()?'Account':'Log in','','UserRound')+(account.signedIn()?'':btn('profile','Player name','','Pencil'))+btn('picture','Profile picture','','UserRound'))+btn('soundPref',isMuted()?'Enable sound':'Mute sound','','Volume2')+btn('motion',localStorage.uwgCalm==='1'?'Enable screen shake':'Disable screen shake')+
  (announcements.isHidden()?btn('showAnnouncement','Show announcement'):'')+btn('admin','Admin access','','KeyRound')+'</div>')
 }
 function online(){
@@ -134,7 +147,8 @@ function lobby(){
  list();controls()
 }
 function renderProfile(){
- $('#profile').innerHTML='<div class="cap">'+icon('UserRound')+' My info</div><div class="profileInfo">'+profileArt()+'<section><div>'+lvl(me)+' <strong>'+esc(me.name)+'</strong></div><span>'+readStats().length+' games</span><span>'+me.xp.toLocaleString('en-US')+' XP</span>'+(!s?btn('profile','Edit name'):'')+'</section></div><div class="profileLevel">'+(admin.unlocked()?'GM':'Level '+Math.floor(me.xp/250))+'</div><div class="xp"><i style="width:'+me.xp%250/2.5+'%"></i><b>'+me.xp.toLocaleString('en-US')+' / '+(me.xp-me.xp%250+250).toLocaleString('en-US')+'</b></div>'
+ const edit=account.signedIn()?btn('account','Account'):btn('profile','Edit name')
+ $('#profile').innerHTML='<div class="cap">'+icon('UserRound')+' My info</div><div class="profileInfo">'+profileArt()+'<section><div>'+lvl(me)+' <strong>'+esc(me.name)+'</strong></div><span>'+readStats().length+' games</span><span>'+me.xp.toLocaleString('en-US')+' XP</span>'+(!s?edit:'')+'</section></div><div class="profileLevel">'+(isGM()?'GM':'Level '+Math.floor(me.xp/250))+'</div><div class="xp"><i style="width:'+me.xp%250/2.5+'%"></i><b>'+me.xp.toLocaleString('en-US')+' / '+(me.xp-me.xp%250+250).toLocaleString('en-US')+'</b></div>'
 }
 function list(){
  if(s||!$('#rooms'))return
@@ -153,6 +167,7 @@ function list(){
  if(list._html!==roomHTML){list.innerHTML=roomHTML;list._html=roomHTML}
 }
 function profile(){
+ if(account.signedIn())return actions.account()
  popup('Player name','<form id="nameForm"><input required maxlength="20" pattern="[A-Za-z0-9_ ]+" value="'+esc(me.name)+'"><button class="blue">Save</button></form>')
  $('#nameForm').onsubmit=e=>{
   e.preventDefault()
@@ -163,21 +178,54 @@ function profile(){
 }
 
 const tints={1:'rgb(143,80,191)',2:'rgb(184,255,153)',3:'rgb(0,255,140)',5:'rgb(0,200,255)',10:'rgb(255,0,0)'}
+const modeSamples={
+ normal:['Last letter to first letter','apple -> elephant -> time'],
+ reverse_chain:['First letter to last letter','pea -> tap -> mat'],
+ middle_chain:['Either middle letter to first letter','play -> lake -> kite'],
+ word_overlap:['Three shared letters','propane -> anemone -> onerous'],
+ reverse_overlap:['Three shared letters in reverse','onerous -> anemone -> propane'],
+ word_battle:['One selected topic per round','<Chemistry>: oxygen, phenol'],
+ all_words:['Any word, any order','paper -> cloud -> ice cream'],
+ first_letter:['Same first letter','P: plant, pear, puzzle'],
+ last_letter:['Same last letter','T: boat, light, mint'],
+ typing_battle:['Typing speed in WPM','planet -> planet'],
+ chain_battle:['Individual word chains','ant -> train -> night'],
+ scramble:['Scrambled letters','leppa -> apple'],
+ initial_quiz:['Hidden letters','a _ p _ e -> apple'],
+ panel_flip:['Five-letter tiles','plant / orbit / smile'],
+ word_rain:['Falling words','ocean / moon / window'],
+ five_letter_relay:['Two hidden letters','app\u25cb\u25cb -> apple'],
+ drawing_quiz:['One artist per round','Drawing and guessing'],
+ word_mix:['A shared pool of letters','P A L N T -> plant'],
+ speed_quiz:['First correct answer','Pa -> protactinium'],
+ calculation_battle:['Arithmetic by turn','12 + 9 = 21'],
+ calculation_relay:['Individual arithmetic problems','7 + 8 = 15'],
+ calculation_crossword:['Intersecting equations','3 + ? = 10'],
+ '369':['A hyphen on multiples of three','1, 2, -, 4, 5, -']
+}
 function settings(){
  if(s&&(!own()||s.phase!=='waiting'))return
  const v=s?.cfg||defaults
  const lengths=lex.ready?Object.keys(lex.roundWords).map(Number).filter(n=>lex.roundWords[n].length):range(10).map(i=>i+1)
  popup(s?'Room settings':'Create room','<form id="config">'+
- '<label>Room name<input name="title" maxlength="42" required value="'+esc(v.title)+'"></label><label>Game mode<select name="mode">'+order.map(m=>option(m,modes[m],v.mode)).join('')+'</select></label>'+
+ '<label class="modeRow">Room name<input name="title" maxlength="42" required value="'+esc(v.title)+'"></label>'+
+ '<label class="modeRow">Password<input name="lock" type="password" autocomplete="new-password" maxlength="32" placeholder="Optional" value="'+esc(secret)+'"></label>'+
+ '<label class="modeRow">Players<select name="capacity">'+range(9).map(i=>option(i+2,i+2,v.capacity)).join('')+'</select></label>'+
+ '<label class="modeRow">Game mode<select name="mode" aria-describedby="modeSample">'+order.map(m=>option(m,modes[m],v.mode)).join('')+'</select></label>'+
+ '<div id="modeSample"></div>'+
  '<fieldset id="topics"><legend>Topics</legend>'+Object.keys(lex.topics).sort().map(t=>'<label><input type="checkbox" name="topics" value="'+esc(t)+'" '+(v.topics.includes(t)?'checked':'')+'>'+esc(t)+'</label>').join('')+'</fieldset>'+
- '<label id="quiz">Quiz topic<select name="quiz">'+[['elements','Chemical element symbols'],['roman','Roman numerals'],['squares','Square numbers']].map(([k,l])=>option(k,l,v.quiz)).join('')+'</select></label>'+
- '<div class="thirds"><label>Players<select name="capacity">'+range(9).map(i=>option(i+2,i+2,v.capacity)).join('')+'</select></label><label>Rounds<select name="rounds">'+lengths.map(n=>option(n,n,v.rounds)).join('')+'</select></label><label>Round time<select name="time">'+times.map(t=>option(t,t+'s',v.time,'style="color:'+(tints[t]||'#222')+'"')).join('')+'</select></label></div>'+
- '<div class="checks">'+[['mission','Mission'],['double','Double mission'],['short','No long words'],['long','No short words']].map(([k,l])=>'<label><input type="checkbox" name="'+k+'" '+(v[k]?'checked':'')+'>'+l+'</label>').join('')+'</div>'+
- '<label>Room password<input name="lock" type="password" autocomplete="new-password" maxlength="32" placeholder="Optional" value="'+esc(secret)+'"></label><div id="warning"></div><button class="blue">'+(s?'Save settings':'Create')+'</button></form>')
+ '<label class="modeRow" id="quiz">Quiz topic<select name="quiz">'+[['elements','Chemical element symbols'],['roman','Roman numerals'],['squares','Square numbers']].map(([k,l])=>option(k,l,v.quiz)).join('')+'</select></label>'+
+ '<label class="modeRow">Rounds<select name="rounds">'+lengths.map(n=>option(n,n,v.rounds)).join('')+'</select></label>'+
+ '<label class="modeRow">Round time<select name="time">'+times.map(t=>option(t,t+'s',v.time,'style="color:'+(tints[t]||'#222')+'"')).join('')+'</select></label>'+
+ '<div class="modeRow" role="group" aria-labelledby="rulesLabel"><span id="rulesLabel">Special rules</span><div class="checks">'+[['mission','Mission'],['double','Double mission'],['short','No long words'],['long','No short words']].map(([k,l])=>'<label><input type="checkbox" name="'+k+'" '+(v[k]?'checked':'')+'>'+l+'</label>').join('')+'</div></div>'+
+ '<div id="warning" role="alert"></div><div class="dialogActions"><button type="submit">'+(s?'Save':'Create')+'</button></div></form>')
  const form=$('#config'),f=form.elements
  const adjust=()=>{
   $('#topics').hidden=f.mode.value!=='word_battle'
   $('#quiz').hidden=f.mode.value!=='speed_quiz'
+  const [rule,example]=modeSamples[f.mode.value]
+  const sample=f.mode.value==='speed_quiz'?{elements:example,roman:'XIV -> 14',squares:'8\u00b2 -> 64'}[f.quiz.value]:example
+  $('#modeSample').textContent=rule+'\n'+sample.replaceAll('->','\u2192')
   f.time.style.color=tints[f.time.value]||''
  }
  f.mode.onchange=()=>{
@@ -185,6 +233,7 @@ function settings(){
   adjust()
  }
  f.time.onchange=adjust
+ f.quiz.onchange=adjust
  f.short.onchange=()=>{if(f.short.checked)f.long.checked=false}
  f.long.onchange=()=>{if(f.long.checked)f.short.checked=false}
  f.double.onchange=()=>{if(f.double.checked)f.mission.checked=true}
@@ -234,7 +283,7 @@ function waiting(){
 function renderPlayers(m){
  const list=$('#players'),players=s.players.filter(p=>!p.spec)
  const activeChanged=list.dataset.turn!==s.turn
- const key=players.map(p=>p.id).join(',')
+ const key=players.map(p=>p.id+':'+isOwner(p)).join(',')
  if(list.dataset.members!==key){
   list.dataset.members=key
   list.innerHTML=players.map(p=>'<div data-id="'+esc(p.id)+'" class="player" '+(movie||local()?.spec?'data-act="view:'+esc(p.id)+'"':'')+'>'+
@@ -440,9 +489,9 @@ function results(){
  main.innerHTML='<h2>'+icon('Trophy')+' Game results</h2>'+totals+players.map((p,i)=>'<div class="row"><b>#'+(i+1)+'</b>'+lvl(p)+'<strong>'+esc(p.name)+'</strong>+'+p.points+' XP</div>').join('')
  if(movie)return
  if(replay.hasReplay())main.insertAdjacentHTML('afterbegin','<div class="resultTools">'+btn('saveReplay','Download replay','blue','Download')+'</div>')
- if(localStorage.uwgLastGame!==s.game&&!local()?.spec){
-  me.xp=local().xp;localStorage.uwgXP=String(me.xp);syncRank(me);localStorage.uwgLastGame=s.game
-  localStorage.uwgGames=JSON.stringify([{mode:modes[s.cfg.mode],score:local().points,date:new Date().toLocaleDateString('en-US')},...readStats()].slice(0,50))
+ if(localStorage[account.profileKey('uwgLastGame')]!==s.game&&!local()?.spec){
+  me.xp=local().xp;localStorage[account.profileKey('uwgXP')]=String(me.xp);syncProfile();localStorage[account.profileKey('uwgLastGame')]=s.game
+  localStorage[account.profileKey('uwgGames')]=JSON.stringify([{mode:modes[s.cfg.mode],score:local().points,date:new Date().toLocaleDateString('en-US')},...readStats()].slice(0,50))
  }
 }
 function playReplay(file){
@@ -590,7 +639,7 @@ function broadcast(e){
 function host(cfg){
  if(s)return
  pictures={[id]:myPicture()}
- game=new Match(cfg,[{...me,gm:admin.unlocked()}],broadcast)
+ game=new Match(cfg,[{...me,gm:isGM()}],broadcast)
  s=game.s;s.roomId=crypto.randomUUID();s.num=nextRoomNumber();offset=0
  notice(me.name+' opened the room.')
  net.open(null);game.emit('settings')
@@ -623,7 +672,7 @@ function authChanged(){
  if(!s)return lobby()
  headers()
  if(admin.unlocked())issue('identify').catch(err=>status(err.message))
- else send({type:'lockAdmin'})
+ else if(!account.owner())send({type:'lockAdmin'})
 }
 async function issue(action,target){
  const room=s?.roomId
@@ -771,7 +820,11 @@ function receive(from,d){
   }
   if(typeof d.user?.name!=='string')return
   if(pictureOK(d.picture))pictures[from]=d.picture
-  s.players.push({id:from,name:d.user.name.slice(0,20),xp:Math.max(0,Math.min(1e12,Number(d.user.xp)||0))})
+  const player={id:from,name:d.user.name.slice(0,20),xp:Math.max(0,Math.min(1e12,Number(d.user.xp)||0))}
+  s.players.push(player)
+  if(d.user.owner)account.checkBadge(from,player.name).then(ok=>{
+   if(ok&&game&&s.players.includes(player)&&!player.gm){player.gm=true;game.emit('settings')}
+  })
   sharePictures()
   notice(s.players.at(-1).name+' joined the room.')
   offerWords(from)
@@ -877,6 +930,7 @@ function addBot(){
  }
 }
 const actions={
+ account:()=>{if(!s)account.accountDialog(ui,me,changeAccount)},
  transfer,
  team:team=>send({type:'team',team}),
  picture:()=>editPicture(ui,()=>{
@@ -963,7 +1017,7 @@ $('#entry').onsubmit=e=>{
   }else send({type:'submit',text,clue})
  }
 }
-net.start(()=>({...me,hostedRoom:game?.s.num}),receive,()=>{
+net.start(()=>({...me,owner:account.owner(),hostedRoom:game?.s.num}),receive,()=>{
  if(!s){list();if(!errorTimer)status()}
  else if(game&&[...people].some(([key,p])=>p.hostedRoom===s.num&&key<id)){
   // Break ties if two hosts opened rooms before receiving each other's presence.
@@ -976,7 +1030,8 @@ setInterval(()=>game?.tick(),25)
 requestAnimationFrame(animate)
 const loading=$('#loading')
 $('#skip').onclick=()=>loading.hidden=true
-syncRank(me)
+syncProfile()
+if(loginError)status(loginError)
 announcements.startAnnouncements(icon)
 if(location.hash==='#ranking')ranking(ui,me)
 const roomLink=new URLSearchParams(location.hash.slice(1)).get('room')

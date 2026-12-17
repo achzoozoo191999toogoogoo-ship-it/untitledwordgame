@@ -1,8 +1,12 @@
 
 import {esc} from './effects.js'
+import {profileKey} from './account.js'
 
 export const pictureOK=value=>typeof value==='string'&&value.length<=64000&&/^data:image\/(?:webp|png);base64,[a-z0-9+/]+=*$/i.test(value)
-export const myPicture=()=>pictureOK(localStorage.uwgPicture)?localStorage.uwgPicture:''
+export const myPicture=()=>{
+ const value=localStorage[profileKey('uwgPicture')]
+ return pictureOK(value)?value:''
+}
 export function portrait(value,letter='U'){
  return pictureOK(value)?'<img alt="" src="'+value+'">':'<span class="initial">'+esc(letter.toUpperCase())+'</span>'
 }
@@ -52,7 +56,7 @@ export function editPicture({popup,icon},done){
  form.onsubmit=e=>{
   e.preventDefault()
   if(save.disabled)return
-  try{localStorage.uwgPicture=data}catch{error.textContent='Browser storage is full.';return}
+  try{localStorage[profileKey('uwgPicture')]=data}catch{error.textContent='Browser storage is full.';return}
   form.closest('dialog').close()
   done()
  }
