@@ -53,7 +53,7 @@ function status(message){
 }
 function missionSummary(cfg){
  if(!cfg.mission)return ''
- return [cfg.fixed?'Fixed':'',cfg.double?'Double':'',cfg.multi?'Multi-mission':'Mission'].filter(Boolean).join(' ')
+ return [cfg.fixed?'Fixed':'',cfg.double?'Golden':'',cfg.multi?'Multi-mission':'Mission'].filter(Boolean).join(' ')
 }
 function headers(){
  $('#account').innerHTML='<strong>'+esc(me.name)+'</strong>'+(!s?btn('account',account.signedIn()?'Account':'Log in','','UserRound'):'')
@@ -701,6 +701,10 @@ function authChanged(){
  if(admin.unlocked())issue('identify').catch(err=>status(err.message))
  else if(!account.owner())send({type:'lockAdmin'})
 }
+admin.onRemoteLock(()=>{
+ if(modal.querySelector('#admin'))modal.close()
+ authChanged()
+})
 async function issue(action,target){
  const room=s?.roomId
  if(!room)throw Error('Room unavailable.')

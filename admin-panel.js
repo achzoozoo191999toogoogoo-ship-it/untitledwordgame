@@ -3,6 +3,7 @@ import {esc} from './effects.js'
 import {missions} from './game.js'
 import {packCount,installBiology} from './biology.js'
 import {announcementEditor} from './announcements.js'
+import {profileKey} from './account.js'
 import {unlocked,unlock,lock,entries,editWords,importWords,snapshot} from './admin.js'
 
 const $=sel=>document.querySelector('#admin '+sel)
@@ -17,22 +18,32 @@ export function panel({popup,icon,room,self,authChanged,issue},section='words'){
   popup('Admin'+(unlocked()?'':' access'),'<section id="admin">'+content+'<div id="adminNote" role="status"></div></section>')
  }
  if(!unlocked()){
-  show('<label>Private admin key<input type="file" accept=".uwgkey" id="ownerFile"></label>')
+  show('<label>Private admin key<input type="file" accept=".uwgkey" id="ownerFile"></label>'+
+   '<label class="rememberAdmin"><input type="checkbox" id="rememberAdmin" checked>Remember Admin in this browser</label>')
   $('#ownerFile').onchange=async e=>{
    const file=e.target.files[0]
    if(!file)return
    try{
-    await unlock(file)
+    const remember=$('#rememberAdmin').checked
+    e.target.disabled=true
+    const saved=await unlock(file,remember,profileKey('admin'))
     authChanged()
     open(section)
+    if(remember&&!saved)note('Browser storage unavailable. Admin is unlocked for this tab only.')
    }catch(err){note(err.message);e.target.value=''}
+   finally{e.target.disabled=false}
   }
   return
  }
  if(!s&&section==='room')section='words'
  show('<div class="adminNav">'+action('words','Words')+action('announcements','Announcements')+(s?action('room','Room & players'):'')+tool('signOut',icon('Lock'),'Lock admin')+'</div><div id="adminBody"></div>')
  $('[data-tool="'+section+'"]').setAttribute('aria-pressed','true')
- $('[data-tool="signOut"]').onclick=()=>{lock();authChanged();document.querySelector('dialog').close()}
+ $('[data-tool="signOut"]').onclick=async()=>{
+  try{await lock()}
+  catch{alert('Could not clear saved Admin access. Clear site data before sharing this browser.')}
+  authChanged()
+  document.querySelector('dialog').close()
+ }
  $('[data-tool="words"]').onclick=()=>open('words')
  $('[data-tool="announcements"]').onclick=()=>open('announcements')
  if(s)$('[data-tool="room"]').onclick=()=>open('room')

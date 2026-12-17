@@ -1,5 +1,6 @@
 import {lex,norm,has,hasStandard} from './dictionary.js'
 import {restoreBiology,installBiology} from './biology.js'
+import {localData} from './storage.js'
 
 const publicKey='MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEBuSXyBZuCslFLaCBnwRR+7XCuIPFLO3RSdXPPL5Tj5p6PXjJMXJw0iO3YwnKml9z4pgq/5mo3sOGq0SM6q34Iw=='
 const curve={name:'ECDSA',namedCurve:'P-256'}
@@ -7,23 +8,64 @@ const algorithm={name:'ECDSA',hash:'SHA-256'}
 const bytes=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0))
 const encode=s=>new TextEncoder().encode(s)
 const verifier=crypto.subtle.importKey('spki',bytes(publicKey),curve,false,['verify'])
-let signer,sequence=0
+const accessKey='uwg-admin-access-v1'
+let signer,sequence=0,revision=0
 export const unlocked=()=>!!signer
-export function lock(){signer=null}
+export async function lock(){
+ signer=null
+ revision++
+ try{await localData(accessKey,null)}finally{
+  try{localStorage.setItem('uwgAdminLock',crypto.randomUUID())}catch{}
+ }
+}
+export function onRemoteLock(refresh){
+ addEventListener('storage',event=>{
+  if(event.key!=='uwgAdminLock'&&event.key!==null)return
+  revision++
+  if(!signer)return
+  signer=null
+  refresh()
+ })
+}
 
+// Challenge both newly imported and restored keys. A saved flag cannot unlock Admin.
+async function checkedSigner(key){
+ if(key.type!=='private'||key.extractable)throw Error()
+ const challenge=crypto.getRandomValues(new Uint8Array(32))
+ const proof=await crypto.subtle.sign(algorithm,key,challenge)
+ if(!await crypto.subtle.verify(algorithm,await verifier,proof,challenge))throw Error()
+ return key
+}
+export async function restoreAccess(profile){
+ const attempt=++revision
+ signer=null
+ try{
+  const saved=await localData(accessKey)
+  if(!saved||saved.profile!==profile)return
+  const key=await checkedSigner(saved.key)
+  if(attempt===revision)signer=key
+ }catch{} // Storage unavailable, malformed record, or the owner key changed.
+}
 async function readKey(file){
  if(!file||file.size>1024)throw Error('Invalid admin key.')
  try{
   const key=await crypto.subtle.importKey('pkcs8',await file.arrayBuffer(),curve,false,['sign'])
-  const challenge=crypto.getRandomValues(new Uint8Array(32))
-  const proof=await crypto.subtle.sign(algorithm,key,challenge)
-  if(!await crypto.subtle.verify(algorithm,await verifier,proof,challenge))throw Error()
-  return key
+  return await checkedSigner(key)
  }catch{throw Error('Invalid admin key.')}
 }
-export async function unlock(file){
+export async function unlock(file,remember,profile){
  if(!/\.uwgkey$/i.test(file?.name||''))throw Error('Choose a .uwgkey file.')
- signer=await readKey(file)
+ const attempt=++revision
+ const key=await readKey(file)
+ if(attempt!==revision)throw Error('Admin access changed. Try again.')
+ let saved=false
+ try{
+  await localData(accessKey,remember?{profile,key}:null)
+  saved=remember
+ }catch{} // Still allow this tab to use a verified key in private browsing.
+ if(attempt!==revision)throw Error('Admin access changed. Try again.')
+ signer=key
+ return saved
 }
 export async function ownerCertificate(identity,file){
  return sign({kind:'uwg-gm-v1',identity},signer||await readKey(file))

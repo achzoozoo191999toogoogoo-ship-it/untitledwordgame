@@ -17,7 +17,7 @@ function current(){
  return {name:user.name,xp}
 }
 
-// Only the revocable session survives a tab close. The admin signer stays in memory.
+// The revocable login session is separate from the optional browser admin key.
 const sessionKey='uwg-account-session-v1'
 async function remember(secret){
  try{
@@ -64,6 +64,7 @@ export async function resume(actor){
    throw err
   }
  }
+ await admin.restoreAccess(profileKey('admin'))
  return current()
 }
 export async function saveXP(xp){
@@ -107,9 +108,11 @@ export function accountDialog({popup,icon},me,change){
     if(!form.closest('dialog[open]'))return
     const {token:secret,...profile}=await request(register?'register':'login',{username,proof,actor:me.id,...(register?{xp:me.xp}:{})})
     if(!form.closest('dialog[open]')){request('logout',{token:secret}).catch(()=>{});return}
+    if(admin.unlocked())await admin.lock().catch(()=>{})
     await remember(secret)
     token=secret
     user=profile
+    await admin.restoreAccess(profileKey('admin'))
     if(register){
      for(const key of ['uwgPicture','uwgGames'])if(localStorage[key]){
       try{localStorage[profileKey(key)]=localStorage[key]}catch{}
@@ -152,7 +155,7 @@ export function accountDialog({popup,icon},me,change){
   const old=token
   await forget(old)
   token=user=null
-  admin.lock()
+  await admin.lock().catch(()=>{})
   change(current())
   out.closest('dialog').close()
   await request('logout',{token:old}).catch(()=>{})

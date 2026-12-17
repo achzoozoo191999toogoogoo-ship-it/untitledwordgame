@@ -6,7 +6,7 @@ export const order=[...Object.keys(modes).slice(1),'369']
 export const levels=['New','Beginner','Average','Pro','Ultra','Aleph','Transcendent','Spectator']
 export const times=[1,2,3,5,10,15,30,45,60,90,120,150,180,240,300]
 export const defaults={title:'Word Chain',capacity:10,rounds:5,time:60,mode:'normal',mission:true,double:false,multi:false,fixed:false,short:false,long:false,topics:[],quiz:'elements'}
-export const missionRules=[['mission','Mission'],['double','Double mission'],['multi','Multi-mission'],['fixed','Fixed mission'],['short','No long words'],['long','No short words']]
+export const missionRules=[['mission','Mission'],['double','Golden mission'],['multi','Multi-mission'],['fixed','Fixed mission'],['short','No long words'],['long','No short words']]
 export const missions=m=>Array.isArray(m)?m:m?[m]:[]
 export const boards=['word_mix','drawing_quiz','calculation_crossword','word_rain','panel_flip']
 export const personal=['calculation_relay','chain_battle','word_rain']
