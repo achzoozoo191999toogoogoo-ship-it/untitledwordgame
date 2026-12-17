@@ -5,7 +5,8 @@ https://github.com/JJoriping/KKuTu/tree/a2c240bc31fe2dea31d26fb1cf7625b4645556a6
 Timeout recording: https://api.github.com/repos/JJoriping/KKuTu/git/blobs/c0f104f0e5a09d202c63cc91398b61454384bd52
 Creative Commons Attribution 4.0: https://creativecommons.org/licenses/by/4.0/
 Original recordings and artwork used from the supplied archive. Artwork scaled
-and arranged with English labels. Playback timing adapted for UWG.
+and arranged with English labels. The G-MISSION badge adapts the original
+Mission artwork with a gold background and new lettering. Playback timing adapted for UWG.
 
 Open English WordNet 2026 Plus, by the Open English WordNet community.
 Based on Princeton WordNet. Lemmas and glosses extracted, normalized, merged and compressed.

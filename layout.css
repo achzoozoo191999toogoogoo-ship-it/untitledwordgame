@@ -116,6 +116,8 @@ footer{background:white}
 #prediction{flex:1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;text-align:center;color:#164e87}
 #send{width:88px}
 .pref{display:grid;gap:8px}
+.pref label{flex-direction:row;align-items:center;justify-content:center;gap:7px;min-height:36px;cursor:pointer;font-weight:400}
+#defs em,#savedWords em{display:block}
 .initial.botInitial{background:#bdbdbd;color:#393939}
 .adminTab{
  background:linear-gradient(90deg,#ffb2bc,#ffd1a3,#fff4a5,#aaf4b9,#a1edff,#b7beff,#ecb4ff,#ffb2bc,#ffd1a3,#fff4a5,#aaf4b9,#a1edff,#b7beff,#ecb4ff,#ffb2bc);
@@ -318,8 +320,9 @@ dialog:has(#botSettings){width:min(390px,94%)}
 #badges>div,#badges #chain{position:absolute;display:block;top:14px;right:calc(100% + 50px);width:125px;height:125px;color:#eee;border:none;border-radius:0;background:transparent url(lefthand.png) center/contain no-repeat;box-shadow:none;line-height:1;font-size:30px}
 #badges #chain{background-image:url(righthand.png);right:auto;left:calc(100% + 50px)}
 #badges strong{position:absolute;left:0;top:55%;width:100%;text-shadow:0 1px 5px #141414;text-align:center;font:700 30px/1.1 Source,Arial}
-.double #badges #mission{background-color:transparent}
-.double #mission strong{color:#ffe140}
+.double #badges #mission{background:transparent url(g-mission.png) center/contain no-repeat}
+.double #mission strong{color:#402309;text-shadow:0 1px 2px #fff9}
+.double #mission strong.wideMission{top:45%;left:2%}
 #mission strong.wideMission{font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-inline:7px}
 @media(max-width:780px){#mission strong.wideMission{font-size:10px;padding-inline:1px}}
 #history{width:100%;display:flex;margin:6px 0 18px;height:45px;overflow:auto hidden;gap:6px;scrollbar-width:none}

@@ -1,7 +1,7 @@
 import icons from './icons.js'
 import * as replay from './replay.js'
 import {audioRate} from './audio.js'
-import {quick,refreshQuick,dictionary,wordbook} from './menus.js'
+import {quick,refreshQuick,dictionary,wordbook,missingDefinition} from './menus.js'
 import {ranking,syncRank} from './ranking.js'
 import * as admin from './admin.js'
 import * as account from './account.js'
@@ -93,7 +93,17 @@ function info(){
 }
 function prefs(){
  popup('Preferences','<div class="pref">'+(s?'':btn('account',account.signedIn()?'Account':'Log in','','UserRound')+(account.signedIn()?'':btn('profile','Player name','','Pencil'))+btn('picture','Profile picture','','UserRound'))+btn('soundPref',isMuted()?'Enable sound':'Mute sound','','Volume2')+btn('motion',localStorage.uwgCalm==='1'?'Enable screen shake':'Disable screen shake')+
+ '<label><input type="checkbox" id="showNoDefinition">Show "No definition available"</label>'+
  (announcements.isHidden()?btn('showAnnouncement','Show announcement'):'')+btn('admin','Admin access','','KeyRound')+'</div>')
+ const show=$('#showNoDefinition')
+ show.checked=localStorage.uwgNoDefinition==='1'
+ show.onchange=()=>{
+  localStorage.uwgNoDefinition=show.checked?'1':'0'
+  if(s&&view==='play'&&$('#history')){
+   delete $('#history').dataset.first
+   renderHistory(s.cfg.mode,shown(),boards.includes(s.cfg.mode))
+  }
+ }
 }
 function online(){
  popup('Players',devFirst(s?s.players:[me,...people.values()]).map(p=>'<div class="row">'+lvl(p)+'<strong>'+esc(p.name)+'</strong>'+p.xp+' XP</div>').join(''))
@@ -117,7 +127,7 @@ function messages(){
 }
 let predict=localStorage.uwgPredict==='1',queued=''
 const played=new Set()
-const canPredict=()=>s&&chain.includes(s.cfg.mode)&&!['all_words','word_battle'].includes(s.cfg.mode)&&!movie&&!local()?.spec&&!local()?.lost
+const canPredict=()=>s&&chain.includes(s.cfg.mode)&&!movie&&!local()?.spec&&!local()?.lost
 function predictionEvent(e){
  if(['GameStart','RoundStart','over','waiting','stopped'].includes(e.type)){queued='';played.clear()}
  if(e.type==='word')played.add(e.w)
@@ -135,7 +145,7 @@ function controls(){
  const button=$('#predict')
  button.hidden=!(canPredict()&&['start','intro','play'].includes(s.phase))
  button.setAttribute('aria-pressed',String(predict))
- button.title=predict?'Turn off Predict and cancel the queued word':'Queue a word for your next turn'
+ button.title=predict?'Turn off Predict and cancel the queued word':'Queue a valid word for your next turn'
  $('#prediction').textContent=queued?'Queued: '+queued:''
  if(movie){
   $('#footHead strong').innerHTML=icon('Video')+' Replay'
@@ -362,7 +372,7 @@ function stage(){
   }
   reset();view='play';lastLayout=m;headers();chatMode=false
   main.className='stage'+(s.cfg.double?' double':'')
-  main.innerHTML='<div id="round"></div><div class="surface"><div id="badges">'+disc('mission','MISSION')+disc('chain','CHAIN')+'</div><div class="plaque'+(board?' board':'')+'"><div id="name"></div><div class="window"><div id="well"><span id="word"></span></div><div id="special">'+boardHTML(m)+'</div><div id="turnbar" class="bar"><div></div><b></b></div><div id="roundbar" class="bar"><div></div><b></b></div></div></div></div><div id="history"></div><div id="players"></div>'
+  main.innerHTML='<div id="round"></div><div class="surface"><div id="badges">'+disc('mission',s.cfg.double?'G-MISSION':'MISSION')+disc('chain','CHAIN')+'</div><div class="plaque'+(board?' board':'')+'"><div id="name"></div><div class="window"><div id="well"><span id="word"></span></div><div id="special">'+boardHTML(m)+'</div><div id="turnbar" class="bar"><div></div><b></b></div><div id="roundbar" class="bar"><div></div><b></b></div></div></div></div><div id="history"></div><div id="players"></div>'
   if(room)riseFromRoom(room)
   if(!movie&&m==='drawing_quiz')drawing()
   if(!movie&&!modal.open)input.focus()
@@ -408,7 +418,7 @@ function renderHistory(m,p,board){
  if(board||!entries.length){list.replaceChildren();list.dataset.first='';return}
  if(previous===String(entries[0].no))return
  list.dataset.first=entries[0].no
- list.innerHTML=entries.map(e=>'<article title="'+esc(e.w)+'"><strong>'+esc(e.w)+'</strong><div>'+topicsFor(e.w).map(t=>'<span class="tag">&lt;'+esc(t)+'&gt; </span>').join('')+(Object.hasOwn(lex.defs,e.w)?'[1] '+esc(lex.defs[e.w][0]):'<em>No definition available</em>')+'</div></article>').join('')
+ list.innerHTML=entries.map(e=>'<article title="'+esc(e.w)+'"><strong>'+esc(e.w)+'</strong><div>'+topicsFor(e.w).map(t=>'<span class="tag">&lt;'+esc(t)+'&gt; </span>').join('')+(Object.hasOwn(lex.defs,e.w)?'[1] '+esc(lex.defs[e.w][0]):missingDefinition())+'</div></article>').join('')
  list.scrollLeft=0
 }
 function prompt(){
@@ -1025,7 +1035,8 @@ $('#channel').onclick=()=>{chatMode=!chatMode;controls();input.focus()}
 $('#predict').onclick=()=>{
  predict=!predict
  localStorage.uwgPredict=predict?'1':'0'
- if(!predict)queued=''
+ if(predict)chatMode=false
+ else queued=''
  controls();input.focus()
 }
 $('#send').textContent='Send'

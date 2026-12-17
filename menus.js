@@ -44,10 +44,11 @@ export function quick({popup,join,option,code}){
 
 const saved=()=>JSON.parse(localStorage.uwgWordbook||'[]')
 function save(words){localStorage.uwgWordbook=JSON.stringify(words)}
+export const missingDefinition=()=>localStorage.uwgNoDefinition==='1'?'<em>No definition available</em>':''
 function meaning(w){
  const tags=topicsFor(w).map(t=>'<span class="tag">&lt;'+esc(t)+'&gt;</span>').join(' ')
  const defs=Object.hasOwn(lex.defs,w)?lex.defs[w].map((d,i)=>'<div><span class="index">['+(i+1)+']</span> '+esc(d)+'</div>').join(''):''
- return tags+defs||'<em>No definition available</em>'
+ return tags+(defs||missingDefinition())
 }
 export function dictionary(ui,initial=''){
  const {popup,icon}=ui
@@ -64,7 +65,7 @@ export function dictionary(ui,initial=''){
  const lookup=()=>{
   const w=norm(box.value)
   mark.hidden=!has(w)
-  defs.innerHTML=has(w)?meaning(w):w?'No matching word.':''
+  defs.innerHTML=has(w)?meaning(w)||esc(w):w?'No matching word.':''
   defs.scrollTop=0
   updateMark(w)
  }
