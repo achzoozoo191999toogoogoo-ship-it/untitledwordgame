@@ -4,7 +4,12 @@ import {segment} from './game.js'
 // Each slot represents one of the first eight ticks of a 96-tick turn.
 const beats=[[],[0],[0,4],[0,3,6],[0,3,4,6],[0,1,3,4,6],[0,1,3,4,5,6],[0,1,3,4,5,6,7],[0,1,2,3,4,5,6,7]]
 let fx,shake,rejected
-export function reset(){fx=shake=rejected=null;document.querySelector('main').style.transform=''}
+function setShake(px){
+ const shell=document.querySelector('#shell')
+ if(px)shell.style.setProperty('--shake-y',px+'px')
+ else shell.style.removeProperty('--shake-y')
+}
+export function reset(){fx=shake=rejected=null;setShake(0)}
 export function fail(w,t=performance.now()){rejected={t,w};cue('Fail')}
 export function reveal(e,s,show,t=performance.now()){
  const word=e.w,n=word.length,ms=e.sec*1000/96,slots=beats[n]
@@ -39,7 +44,7 @@ export function frame(now,label,prompt,s){
   const elapsed=Math.max(0,now-shake.t)
   const y=shake.n*.7**Math.floor(elapsed/100)
   if(y<1)shake=null
-  document.querySelector('main').style.transform=shake&&elapsed%100<50?'translateY('+Math.min(y,innerHeight*.2)+'px)':''
+  setShake(shake&&elapsed%100<50?Math.min(y,innerHeight*.2):0)
  }
  let visible=false
  if(fx){

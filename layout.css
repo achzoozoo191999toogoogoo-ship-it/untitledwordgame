@@ -63,9 +63,9 @@ aside,#profile{border-right:1px solid #d2d2d2}
 .profileInfo section{flex:1;min-width:0;display:flex;flex-direction:column;font-size:15px}
 .profileInfo section div{display:flex;align-items:center;gap:5px}
 #profile button{background:#98560c;color:white;min-height:23px;padding:0;width:100%;font-size:14px;margin-top:3px}
-#profile .avatar{display:block;flex:none;width:35%;max-width:84px;aspect-ratio:1;margin:0;border:0;border-radius:50%;background:none;overflow:hidden;font-size:40px}
+#profile .avatar{display:block;flex:none;width:35%;max-width:84px;aspect-ratio:1;margin:0;border:0;border-radius:8px;background:none;overflow:hidden;font-size:40px}
 .initial{width:100%;height:100%;display:grid;place-items:center;border-radius:50%;color:#603e08;background:#f6d668;font-weight:700}
-.avatar img,.preview img,.seatPhoto img,.playerPhoto img{display:block;width:100%;height:100%;object-fit:cover}
+.avatar img,.preview img,.seatPhoto img,.playerPhoto img{display:block;width:100%;height:100%;object-fit:cover;border-radius:8px}
 #pictureForm{display:grid;gap:12px}
 #pictureForm .preview{width:160px;height:160px;margin:auto;font-size:66px}
 #pictureForm .buttons{display:flex;justify-content:space-between}
@@ -175,7 +175,6 @@ dialog:has(#quickJoin,#dict) .modalHead .icon{display:none}
  #shell.home:has(.adminTab) nav .bookTab{grid-row:2;grid-column:4/6}
  #shell.home:has(.adminTab) nav .dictTab{grid-row:2;grid-column:6}
  #shell.home:has(.adminTab) nav button{font-size:12px}
- #shell.home:has(.adminTab) .rankTab .icon{display:none}
 }
 .bookTab{background:#b3e7b7}
 .level.gm{color:#9b3191;font-weight:700}
@@ -197,7 +196,10 @@ dialog:has(#quickJoin,#dict) .modalHead .icon{display:none}
 .waiting{background:#eee}
 #shell:has(.roomBoard){background:linear-gradient(transparent 37px,#eee 37px)}
 .roomBoard,.inroom:has(.roomBoard) #status{grid-column:1/-1}
-.roomBoard{display:flex;padding:10px 7px;gap:10px;overflow:hidden}
+.roomBoard,.roomExit{display:flex;padding:10px 7px;gap:10px;overflow:hidden}
+dialog:has(#botSettings){width:min(390px,94%)}
+#botSettings{display:grid;gap:12px}
+#botSettings .adminNav{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
 .teams{flex:none;width:50px;display:grid;grid-template-rows:repeat(5,1fr);max-height:396px;gap:5px}
 [data-team-color=Solo]{background:#d1d1d1}
 [data-team-color=A]{background:#ff5757}
@@ -217,8 +219,11 @@ dialog:has(#quickJoin,#dict) .modalHead .icon{display:none}
 .seatName{grid-column:1/-1;display:flex;gap:4px;align-items:center;min-width:0;width:100%;font-size:19px}
 .seatName strong{min-width:0;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
 .seats>[data-act=saveReplay]{align-self:start;justify-self:start}
-.stage{background:#55a650 url(gamebg.png) repeat;background-size:250px 250px;isolation:isolate;overflow-x:hidden;overflow-y:auto;padding-inline:16px;scrollbar-width:thin}
-#shell.inroom:has(.stage){background:url(gamebg.png) 0 37px/250px 250px repeat}
+.stage{background:transparent;isolation:isolate;overflow-x:hidden;overflow-y:auto;padding-inline:16px;scrollbar-width:thin}
+.stage.entering{overflow:hidden}
+.roomExit{position:absolute;inset:0;z-index:2;background:#eee;pointer-events:none}
+.stage,.stage ~ footer{translate:0 var(--shake-y,0px)}
+#shell.inroom:has(.stage){background:#55a650 url(gamebg.png) 0 37px/250px 250px repeat}
 #shell.inroom:has(.stage) header{background:#212121}
 #shell.inroom:has(.stage) #status{position:relative}
 #shell.inroom:has(.stage) #status b{position:absolute;left:50%;transform:translateX(-50%);font-size:14px}
@@ -280,15 +285,15 @@ dialog:has(#quickJoin,#dict) .modalHead .icon{display:none}
 #history article div{font-size:15px;color:#aaa}
 #history .tag{color:#8acfff}
 #players{position:relative;max-width:none;width:100%;display:flex;gap:8px;overflow:auto hidden;padding:1px 1px 4px;scrollbar-width:thin}
-#players .player{flex:0 0 146px;display:flex;flex-direction:column;gap:3px;background:#badefa;border:2px solid transparent;min-height:0;padding:8px 9px 6px;margin:0;border-radius:8px;box-shadow:0 1px 1px #242424;color:#111}
-.playerPhoto{position:relative;width:100%;aspect-ratio:1;font-size:62px}
+#players .player{flex:0 0 146px;display:flex;flex-direction:column;gap:3px;background:#ddd;border:2px solid #ddd;min-height:0;padding:8px 9px 6px;margin:0;border-radius:8px;box-shadow:0 1px 1px #242424;color:#111}
+.playerPhoto{position:relative;width:100%;aspect-ratio:1;font-size:62px;border-radius:8px;overflow:hidden}
 .playerPhoto .teamBadge,.playerPhoto .stat{position:absolute;top:0;left:0;font-size:13px;font-weight:600;padding:0 5px}
 .playerPhoto .stat{top:auto;bottom:0;left:auto;right:0;background:#161616dd;color:white}
 .stat:empty{display:none}
 .player .seatName{height:24px;font-size:18px}
 .player .seatName strong{font-weight:600}
-#players .player>b{font:400 39px/1.06 Arimo,Arial,sans-serif;font-variant-numeric:tabular-nums}
-#players .player.active:not(.lost){background:#c2edff;border-color:#009000;animation:currentTurn 2s linear infinite}
+#players .player>b{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);width:100%;text-align:center;font:700 39px/1.06 Source,Arial,sans-serif;font-variant-numeric:tabular-nums}
+#players .player.active:not(.lost){background:#dfd;border-color:#009000;animation:currentTurn 2s linear infinite}
 @keyframes currentTurn{0%,100%{border-color:#3eff3e}50%{border-color:#009000}}
 @media(prefers-reduced-motion:reduce){#players .player.active:not(.lost){animation:none}}
 #players .player.lost{background:#f59e9e;border-color:#f66}
@@ -369,7 +374,7 @@ dialog:has(#quickJoin,#dict) .modalHead .icon{display:none}
  .home .rankTab{grid-column:8}
  .inroom nav{width:100%}
  #shell.inroom:has(.roomBoard){grid-template-rows:64px 30px minmax(0,1fr) 135px;background:linear-gradient(transparent 64px,#eee 64px)}
- .roomBoard{gap:6px;padding:7px 4px}
+ .roomBoard,.roomExit{gap:6px;padding:7px 4px}
  .teams{width:40px;font-size:14px}
  .seat.row{grid-template-columns:minmax(0,1fr) 98px}
  #players .player{flex-basis:119px;padding:6px}

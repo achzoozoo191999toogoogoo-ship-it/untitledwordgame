@@ -54,7 +54,7 @@ function headers(){
   return
  }
  const room=s?.phase==='waiting',owner=room&&own()
- const actions=!s?btn('create','Create room','createTab')+btn('quick','Quick join','quickTab')+btn('book','Wordbook','bookTab')+btn('dict','Dictionary','dictTab')+btn('replays','Replay','historyTab')+btn('rank','Ranking','rankTab','Trophy'):
+ const actions=!s?btn('create','Create room','createTab')+btn('quick','Quick join','quickTab')+btn('book','Wordbook','bookTab')+btn('dict','Dictionary','dictTab')+btn('replays','Replay','historyTab')+btn('rank','Ranking','rankTab'):
   (room?btn('watch',local()?.spec?'Join game':'Spectate','codeTab'):'')+(owner?btn('settings','Room settings','quickTab'):'')+
   btn('dict','Dictionary','dictTab')+(owner?btn('invite','Invite','inviteTab')+btn('add','Add bot','botTab')+btn('start','Start game','startTab'):
   room&&!local()?.spec?btn('ready',local()?.ready?'Not ready':'Ready','startTab'):'')+btn('leave','Leave','leaveTab')
@@ -247,9 +247,14 @@ function renderPlayers(m){
   card.classList.toggle('lost',!!q.lost)
   card.classList.toggle('active',!q.lost&&s.turn===q.id)
   card.querySelector('.stat').textContent=m==='typing_battle'&&q.wpm?q.wpm+' WPM':m==='word_rain'?q.hp+' HP':m==='calculation_relay'?q.done+' correct':m==='panel_flip'?(q.tiles||0)+' tiles':''
-  score.textContent=String(q.points).padStart(5,'0')
-  score.title=q.points+' XP'
-  score.style.fontSize=score.textContent.length>5?Math.max(14,Math.floor(163/score.textContent.length))+'px':''
+  if(score.dataset.points!==String(q.points)){
+   const digits=q.points>99999?String(Math.round(q.points/1000)).padStart(4,'0')+'k':String(q.points).padStart(5,'0')
+   score.dataset.points=q.points
+   score.title=q.points+' XP'
+   score.setAttribute('aria-label',score.title)
+   score.style.fontSize=digits.length>5?Math.max(14,Math.floor(163/digits.length))+'px':''
+   score.innerHTML=[...digits].map(d=>'<span>'+esc(d)+'</span>').join('')
+  }
   if(activeChanged&&s.turn===q.id){
    if(card.offsetLeft<list.scrollLeft)list.scrollLeft=card.offsetLeft
    else if(card.offsetLeft+card.offsetWidth>list.scrollLeft+list.clientWidth)list.scrollLeft=card.offsetLeft+card.offsetWidth-list.clientWidth
@@ -264,13 +269,37 @@ function boardHTML(m){
  if(m==='calculation_crossword')return '<div id="cross"><section></section><div id="clues"></div></div>'
  return '<div id="tiles" class="'+m+'"></div>'
 }
+function riseFromRoom(room){
+ const incoming=document.createElement('div')
+ incoming.append(...main.children)
+ main.append(incoming,room)
+ main.classList.add('entering')
+ const timing={duration:500,easing:'cubic-bezier(.37,0,.63,1)'}
+ const height=main.clientHeight
+ room.animate([{clipPath:'inset(0)'},{clipPath:'inset(0 0 100% 0)'}],{...timing,fill:'forwards'})
+ const rise=incoming.animate([{transform:'translateY('+height+'px)'},{transform:'translateY(0)'}],timing)
+ rise.onfinish=()=>{
+  if(incoming.parentNode!==main)return
+  room.remove()
+  incoming.replaceWith(...incoming.children)
+  main.classList.remove('entering')
+ }
+}
 function stage(){
  const m=s.cfg.mode,board=boards.includes(m),p=shown()
  if(!p)return
  if(view!=='play'||lastLayout!==m){
+  let room
+  if(view==='waiting'&&s.phase==='start'&&!movie&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   room=document.createElement('div')
+   room.inert=true
+   room.className='roomExit'
+   room.append(...main.children)
+  }
   reset();view='play';lastLayout=m;headers();chatMode=false
   main.className='stage'+(s.cfg.double?' double':'')
   main.innerHTML='<div id="round"></div><div class="surface"><div id="badges">'+disc('mission','MISSION')+disc('chain','CHAIN')+'</div><div class="plaque'+(board?' board':'')+'"><div id="name"></div><div class="window"><div id="well"><span id="word"></span></div><div id="special">'+boardHTML(m)+'</div><div id="turnbar" class="bar"><div></div><b></b></div><div id="roundbar" class="bar"><div></div><b></b></div></div></div></div><div id="history"></div><div id="players"></div>'
+  if(room)riseFromRoom(room)
   if(!movie&&m==='drawing_quiz')drawing()
   if(!movie&&!modal.open)input.focus()
  }
@@ -824,13 +853,28 @@ function leave(){
  tickets.clear();clearTimeout(transferTimer);pendingOwner=null
  stopAll();clearTimeout(historyTimer);net.close();reset();modal.close();lobby()
 }
-function addBot(bot=0){
+function addBot(){
  if(!game||s.phase!=='waiting')return
  if(s.players.length>=s.cfg.capacity)return status('Room full.')
- const n=++botNo
- s.players.push({id:'bot'+n,name:'Bot '+n,xp:0,bot,spec:bot===7})
- notice(levels[bot]+' Bot '+n+' joined the room.')
- game.emit('settings')
+ const match=game
+ popup('Bot settings','<form id="botSettings">'+
+  '<label>Bot name<input name="botName" maxlength="20" required pattern="[A-Za-z0-9_ ]+" value="Bot '+(botNo+1)+'"></label>'+
+  '<label>Difficulty<select name="difficulty">'+levels.map((level,i)=>option(i,level,0)).join('')+'</select></label>'+
+  '<label>Team<select name="team">'+teams.map(t=>option(t,t,'Solo')).join('')+'</select></label>'+
+  '<div class="adminNav">'+btn('close','Cancel')+'<button type="submit" class="green">'+icon('Plus')+'Add bot</button></div></form>')
+ const form=$('#botSettings'),f=form.elements
+ f.difficulty.onchange=()=>{f.team.disabled=levels[f.difficulty.value]==='Spectator'}
+ form.onsubmit=e=>{
+  e.preventDefault()
+  if(game!==match||s.phase!=='waiting'){modal.close();return}
+  if(s.players.length>=s.cfg.capacity){modal.close();return status('Room full.')}
+  const bot=Number(f.difficulty.value),spec=levels[bot]==='Spectator'
+  const name=f.botName.value.trim()||'Bot '+(botNo+1)
+  s.players.push({id:'bot'+(++botNo),name,xp:0,bot,spec,team:spec?'Solo':f.team.value})
+  modal.close()
+  notice(levels[bot]+' '+name+' joined the room.')
+  game.emit('settings')
+ }
 }
 const actions={
  transfer,
@@ -848,7 +892,7 @@ const actions={
  sort:()=>{az=!az;list()},playerSort:()=>{playerSort=!playerSort;list()},
  refresh:()=>{net.announce();list();status('Room list refreshed.')},
  profile,create:settings,settings,dict:()=>dictionary(ui),invite,leave,code:()=>code(),close:()=>modal.close(),
- audio:()=>{toggle();headers()},add:()=>addBot(),
+ audio:()=>{toggle();headers()},add:addBot,
  start:()=>{
   if(!game||s.phase!=='waiting')return
   if(pendingOwner||tickets.size)return status('Waiting for the ownership transfer.')
