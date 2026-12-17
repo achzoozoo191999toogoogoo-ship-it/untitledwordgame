@@ -14,18 +14,22 @@ async function compressed(name){
  return new Response(body).json()
 }
 export async function load(progress){
- const {base,topics}=await compressed('words')
+ const {base,topics,expanded}=await compressed('words')
+ const extra=expanded?await compressed('english'):[]
  if(!topics.Chemistry.includes('cyclotetradecaheptaene'))topics.Chemistry.push('cyclotetradecaheptaene')
  lex.topics=topics
  progress('Indexing words…')
  for(const [name,words] of Object.entries(topics)){
   for(const w of words)lex.tags.set(w,lex.tags.has(w)?lex.tags.get(w).concat(name):[name])
  }
- lex.base=new Set(base)
- for(const [i,list] of [base,lex.tags.keys()].entries()){
+ // All English sources share the main index. Topic words are indexed separately.
+ for(const [i,list] of [[0,base],[0,extra],[1,lex.tags.keys()]]){
   const index=lex.index[i]
+  let processed=0
   for(const w of list){
-   if(i&&lex.base.has(w))continue
+   if(++processed%50000===0)await new Promise(r=>setTimeout(r,0))
+   if(lex.base.has(w))continue
+   if(!i)lex.base.add(w)
    lex.keys.push(w)
    if(!/^[a-z0-9]+$/.test(w))continue
    const first=w[0],end='-'+w.at(-1)
@@ -35,12 +39,13 @@ export async function load(progress){
    if(!i&&w.length>=3&&w.length<=12&&/^[a-z]+$/.test(w)){
     ;(lex.targets[first]??=[]).push(w)
    }
-   if(lex.keys.length%90000===0)await new Promise(r=>setTimeout(r,0))
   }
  }
  lex.ready=true
  progress('Loading definitions…')
- lex.defs=await compressed('definitions')
+ const [definitions,notes]=await Promise.all([compressed('definitions'),expanded?compressed('english-notes'):{}])
+ lex.defs=definitions
+ for(const w of Object.keys(notes))if(!Object.hasOwn(lex.defs,w))lex.defs[w]=notes[w]
 }
 export const has=w=>lex.base.has(w)||lex.tags.has(w)
 export function target(letter,length=0,exclude=new Set(),long=false,short=false){

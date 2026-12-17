@@ -64,13 +64,16 @@ function append(list,word){
  list.push(word)
 }
 const validWord=word=>word.length<=1500&&/^[a-z0-9]+(?: [a-z0-9]+)*$/.test(word)
-function validate(rows){
+function validate(rows,restoring=false){
  const next=new Map()
  for(const {word,topic,definition} of rows){
   if(typeof word!=='string'||norm(word)!==word||!validWord(word))throw Error('Use English letters, numbers and spaces only (up to 1,500 characters).')
   if(typeof topic!=='string'||!topic.trim()||topic.length>48||/[<>\u0000-\u001f]/.test(topic)||Object.hasOwn(Object.prototype,topic))throw Error('Invalid topic.')
   if(typeof definition!=='string'||definition.length>500)throw Error('Definition is too long.')
-  if(!custom.has(word)&&has(word))throw Error(word+' is already in the built-in dictionary.')
+  if(!custom.has(word)&&has(word)){
+   if(restoring)continue
+   throw Error(word+' is already in the built-in dictionary.')
+  }
   next.set(word,{word,topic,definition})
  }
  return next
@@ -80,6 +83,7 @@ function install(next){
  for(const [list,length] of lists)list.length=length
  lists.clear()
  for(const {word,topic,definition} of custom.values()){
+  if(norm(topic)==='extra words')lex.base.delete(word)
   lex.tags.delete(word)
   if(definition)delete lex.defs[word]
   if(!lex.topics[topic]?.length)delete lex.topics[topic]
@@ -87,11 +91,15 @@ function install(next){
  custom=next
  for(const {word,topic,definition} of custom.values()){
   append(lex.keys,word)
-  append(lex.topics[topic]??=[],word)
-  lex.tags.set(word,[topic])
+  const main=norm(topic)==='extra words'
+  if(main)lex.base.add(word)
+  else{
+   append(lex.topics[topic]??=[],word)
+   lex.tags.set(word,[topic])
+  }
   if(definition)lex.defs[word]=[definition]
   if(word.includes(' '))continue
-  const first=word[0],index=lex.index[1]
+  const first=word[0],index=lex.index[main?0:1]
   append(index[first]??=[],word)
   append(index['-'+word.at(-1)]??=[],word)
   if(/^[a-z]+$/.test(word))append(lex.roundWords[word.length]??=[],word)
@@ -150,12 +158,12 @@ export async function acceptWords(packet){
  const data=await verify(packet,maxSize)
  if(data?.kind!=='dictionary'||!Number.isSafeInteger(data.version)||data.version<=version||!Array.isArray(data.rows))return
  let next
- try{if(loaded)next=validate(data.rows)}catch{return}
+ try{if(loaded)next=validate(data.rows,true)}catch{return}
  apply(packet,data,next,false)
 }
 export async function startWords(change){
  loaded=true
- if(latest)install(validate(JSON.parse(latest.payload).rows))
+ if(latest)install(validate(JSON.parse(latest.payload).rows,true))
  onChange=change
  addEventListener('storage',e=>{
   if(e.key===storageKey&&e.newValue){

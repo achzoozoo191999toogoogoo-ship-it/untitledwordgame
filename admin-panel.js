@@ -128,7 +128,8 @@ export function renderRoom(s,self,issue,icon){
  const controls=(s.phase==='play'?action('endRound','End round'):'')+
   (['start','intro','play','over'].includes(s.phase)?action('stop','Stop game'):'')+
   action('clearChat','Clear chat')+action('closeRoom','Close room')
- target.innerHTML='<div class="adminNav">'+controls+'</div>'+s.players.map((p,i)=>
+ const rows=[...s.players.entries()].sort(([,a],[,b])=>Number(!!b.gm)-Number(!!a.gm))
+ target.innerHTML='<div class="adminNav">'+controls+'</div>'+rows.map(([i,p])=>
   '<div class="row"><strong>'+esc(p.name)+'</strong>'+(i===0?'<small>Host</small>':'')+
   (p.id===self?'<small>You</small>':
    (p.bot==null?action('mute:'+i,p.muted?'Unmute':'Mute'):'')+

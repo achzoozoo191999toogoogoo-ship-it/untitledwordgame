@@ -45,7 +45,7 @@ export function ranking({popup,icon},me){
    if(!r.ok)throw Error()
    const {total,players}=await r.json()
    root.querySelector('strong').textContent='All players ('+total.toLocaleString('en-US')+')'
-   list.innerHTML=players.map((p,i)=>'<div class="rankRow"><b>#'+(page*100+i+1)+'</b>'+(p.gm?'<span class="level gm">GM</span>':'<span class="level">Lv. '+Math.floor(p.xp/250)+'</span>')+'<strong>'+esc(p.name)+(p.guest?' <small>Guest</small>':'')+'</strong><span>'+Number(p.xp).toLocaleString('en-US')+' XP</span></div>').join('')||'No ranked players yet.'
+   list.innerHTML=players.map((p,i)=>'<div class="rankRow"><b>#'+(page*100+i+1)+'</b>'+(p.gm?'<span class="level gm">DEV</span>':'<span class="level">Lv. '+Math.floor(p.xp/250)+'</span>')+'<strong>'+esc(p.name)+(p.guest?' <small>Guest</small>':'')+'</strong><span>'+Number(p.xp).toLocaleString('en-US')+' XP</span></div>').join('')||'No ranked players yet.'
    list.scrollTop=0
    pages.hidden=total<=100
    pages.querySelector('span').textContent=(page+1)+' / '+Math.ceil(total/100)

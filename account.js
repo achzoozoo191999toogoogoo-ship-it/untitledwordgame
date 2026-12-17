@@ -91,11 +91,11 @@ export function accountDialog({popup,icon},me,change){
   }
  }
  if(!user)return show()
- popup('Account','<section id="login"><div class="loginName">'+icon('UserRound')+'<strong>'+esc(user.name)+'</strong><span>'+(owner()?'GM':'Level '+Math.floor(me.xp/250))+'</span></div>'+
-  (!owner()?'<details><summary>Link GM badge</summary>'+(admin.unlocked()?'':'<label>Owner key<input type="file" accept=".uwgkey"></label>')+
-   '<button type="button" class="green" id="linkGM">'+icon('KeyRound')+'Link GM to '+esc(user.name)+'</button></details>':'')+
+ popup('Account','<section id="login"><div class="loginName">'+icon('UserRound')+'<strong>'+esc(user.name)+'</strong><span>'+(owner()?'DEV':'Level '+Math.floor(me.xp/250))+'</span></div>'+
+  (!owner()?'<details><summary>Link DEV badge</summary>'+(admin.unlocked()?'':'<label>Owner key<input type="file" accept=".uwgkey"></label>')+
+   '<button type="button" class="green" id="linkDev">'+icon('KeyRound')+'Link DEV to '+esc(user.name)+'</button></details>':'')+
   '<div role="alert"></div><div class="buttons"><button type="button" id="logout">Log out</button></div></section>')
- const out=$('#logout'),link=$('#linkGM')
+ const out=$('#logout'),link=$('#linkDev')
  if(link)link.onclick=async()=>{
   const session=token
   link.disabled=out.disabled=true
@@ -109,7 +109,7 @@ export function accountDialog({popup,icon},me,change){
    user=updated
    change(current())
    if(link.isConnected)link.closest('dialog').close()
-  }catch(err){if(link.isConnected)message(err.message)}
+  }catch(err){if(link.isConnected)message(err.message.replace(/\bGM\b/g,'DEV'))}
   finally{link.disabled=out.disabled=false}
  }
  out.onclick=async()=>{
