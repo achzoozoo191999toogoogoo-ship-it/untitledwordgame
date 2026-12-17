@@ -71,6 +71,8 @@ export class Match {
  }
  intro(t){
   let s=this.s
+  // Capture the timeout before resetting the previous round's turn and loss flags.
+  this.nextStarter=s.players.find(p=>p.id===s.turn&&p.lost)?.id
   s.round++
   const letter=s.header[s.round-1]
   Object.assign(s,{phase:'intro',until:t+this.durations.round,req:letter,letter,history:[],chain:0,example:'',last:null,turn:null,artist:null,topic:null,board:null,hold:0,prompt:'',letters:'',strokes:[],mission:s.cfg.double?choice('jqxz'):s.cfg.mission?choice(alphabet):''})
@@ -114,7 +116,7 @@ export class Match {
   }
   if(m==='calculation_relay')for(const p of active)this.math(p)
   if(m==='369')s.count=1
-  if(turns.includes(m))this.turn(t,active[(s.round-1)%active.length])
+  if(turns.includes(m))this.turn(t,active.find(p=>p.id===this.nextStarter)??active[(s.round-1)%active.length])
   else {
    if(['typing_battle','scramble','initial_quiz','speed_quiz'].includes(m))this.question(t)
    for(const p of active)this.schedule(p,t)

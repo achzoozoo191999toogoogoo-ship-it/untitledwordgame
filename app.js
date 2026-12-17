@@ -131,7 +131,7 @@ function profile(){
  }
 }
 
-const tints={1:'#8f50bf',2:'#2a922c',3:'#00a950',5:'#008ccc',10:'#ff4444'}
+const tints={1:'rgb(143,80,191)',2:'rgb(184,255,153)',3:'rgb(0,255,140)',5:'rgb(0,200,255)',10:'rgb(255,0,0)'}
 function settings(){
  const v=s?.cfg||defaults
  const lengths=lex.ready?Object.keys(lex.roundWords).map(Number).filter(n=>lex.roundWords[n].length):range(10).map(i=>i+1)

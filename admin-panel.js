@@ -1,6 +1,6 @@
 import {lex,norm} from './dictionary.js'
 import {esc} from './effects.js'
-import {unlocked,unlock,lock,entries,editWords,snapshot} from './admin.js'
+import {unlocked,unlock,lock,entries,editWords,importWords,snapshot} from './admin.js'
 
 const $=sel=>document.querySelector('#admin '+sel)
 const tool=(key,icon,title)=>'<button type="button" class="plain" data-tool="'+key+'" title="'+esc(title)+'" aria-label="'+esc(title)+'">'+icon+'</button>'
@@ -41,13 +41,22 @@ export function panel({popup,icon,room,self,authChanged,issue},section='words'){
   '<label>Words (one per line)<textarea name="words" rows="3" required maxlength="100000" spellcheck="false"></textarea></label>'+
   '<label>Topic<input name="topic" required list="wordTopics" maxlength="48" value="Custom" autocomplete="off"><datalist id="wordTopics">'+topics+'</datalist></label>'+
   '<label>Definition (optional)<input name="definition" maxlength="500"></label>'+
-  '<div class="adminNav"><button class="green" type="submit">Save words</button>'+action('cancel','Cancel')+'</div></form>'+
+  '<div class="adminNav"><button class="green" type="submit">Save words</button>'+action('cancel','Cancel')+
+  '<button type="button" id="importWords">'+icon('Upload')+'Import .uwgdxe</button><input hidden type="file" id="wordFile" accept=".uwgdxe">'+
+  '<a href="example.uwgdxe" download>Template</a></div></form>'+
   '<div class="adminNav"><strong id="customCount"></strong>'+tool('export',icon('Download'),'Export uwg-words.json')+
   '<a target="_blank" rel="noopener noreferrer" href="https://github.com/achzoozoo191999toogoogoo-ship-it/untitledwordgame/upload/main" title="Publish uwg-words.json">GitHub upload</a></div>'+
   '<input id="wordSearch" type="search" aria-label="Search custom words" placeholder="Search custom words"><div id="customList"></div>'
  const form=$('#wordEditor'),f=form.elements,cancel=$('[data-tool="cancel"]')
+ const upload=$('#importWords'),fileInput=$('#wordFile')
+ form.after($('#adminNote'))
+ function selectedTopic(){
+  const topic=f.topic.value.trim()
+  return Object.keys(lex.topics).find(t=>norm(t)===norm(topic))||topic
+ }
  function clear(){
   f.words.value='';f.definition.value='';f.words.readOnly=false
+  upload.hidden=false
   cancel.hidden=true
  }
  function list(){
@@ -63,7 +72,7 @@ export function panel({popup,icon,room,self,authChanged,issue},section='words'){
    const [op,i]=key.split(':'),r=rows[i]
    if(op==='edit'){
     f.words.value=r.word;f.words.readOnly=true;f.topic.value=r.topic;f.definition.value=r.definition
-    cancel.hidden=false;f.topic.focus()
+    cancel.hidden=false;upload.hidden=true;f.topic.focus()
    }else if(confirm('Delete '+r.word+' from the custom dictionary?')){
     try{await editWords([r.word],'','',true);clear();list();note('Deleted '+r.word+'.')}
     catch(err){note(err.message)}
@@ -71,15 +80,30 @@ export function panel({popup,icon,room,self,authChanged,issue},section='words'){
   }
  }
  cancel.onclick=clear
+ upload.onclick=()=>{if(f.topic.reportValidity())fileInput.click()}
+ fileInput.onchange=async()=>{
+  const file=fileInput.files[0]
+  fileInput.value=''
+  if(!file)return
+  const topic=selectedTopic()
+  upload.disabled=true
+  try{
+   const {added,duplicates,invalid,firstInvalid}=await importWords(file,topic)
+   if(!form.isConnected)return
+   $('#wordSearch').value=''
+   list()
+   note('Added '+added+' to '+topic+'. Duplicates: '+duplicates+'. Invalid lines: '+invalid+'.'+
+    (invalid?' First invalid line: '+firstInvalid+'. Use English letters, numbers and spaces only (up to 1,500 characters).':''))
+  }catch(err){if(form.isConnected)note(err.message)}
+  finally{upload.disabled=false}
+ }
  form.onsubmit=async e=>{
   e.preventDefault()
   const words=[...new Set(f.words.value.split(/\r?\n/).map(norm).filter(Boolean))]
-  const topic=f.topic.value.trim()
-  const match=Object.keys(lex.topics).find(t=>norm(t)===norm(topic))
   const submit=form.querySelector('button[type=submit]')
   submit.disabled=true
   try{
-   await editWords(words,match||topic,f.definition.value.trim())
+   await editWords(words,selectedTopic(),f.definition.value.trim())
    clear();list();note('Saved '+words.length+(words.length===1?' word.':' words.'))
   }catch(err){note(err.message)}
   finally{submit.disabled=false}

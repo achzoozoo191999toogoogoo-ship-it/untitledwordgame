@@ -56,10 +56,11 @@ function append(list,word){
  if(!lists.has(list))lists.set(list,list.length)
  list.push(word)
 }
+const validWord=word=>word.length<=1500&&/^[a-z0-9]+(?: [a-z0-9]+)*$/.test(word)
 function validate(rows){
  const next=new Map()
  for(const {word,topic,definition} of rows){
-  if(typeof word!=='string'||word.length>1500||norm(word)!==word||!/^[a-z0-9]+(?: [a-z0-9]+)*$/.test(word))throw Error('Use English letters, numbers and spaces only.')
+  if(typeof word!=='string'||norm(word)!==word||!validWord(word))throw Error('Use English letters, numbers and spaces only (up to 1,500 characters).')
   if(typeof topic!=='string'||!topic.trim()||topic.length>48||/[<>\u0000-\u001f]/.test(topic)||Object.hasOwn(Object.prototype,topic))throw Error('Invalid topic.')
   if(typeof definition!=='string'||definition.length>500)throw Error('Definition is too long.')
   if(!custom.has(word)&&has(word))throw Error(word+' is already in the built-in dictionary.')
@@ -99,6 +100,29 @@ function apply(packet,data,next,editing){
  if(loaded)install(next)
  onChange?.()
  return true
+}
+export async function importWords(file,topic){
+ if(!unlocked())throw Error('Admin access required.')
+ if(!loaded)throw Error('Dictionary is still loading.')
+ if(!/\.uwgdxe$/i.test(file.name))throw Error('Choose a .uwgdxe file.')
+ if(file.size>2*1024*1024)throw Error('Choose a file no larger than 2 MB.')
+ let content
+ try{content=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())}
+ catch{throw Error('Cannot read file. Use UTF-8 plain text.')}
+ const words=new Set()
+ let duplicates=0,invalid=0,firstInvalid=0,line=0
+ for(const raw of content.split(/\r\n?|\n/)){
+  line++
+  const word=norm(raw)
+  if(!word)continue
+  if(!validWord(word)){invalid++;firstInvalid||=line;continue}
+  if(words.has(word)||has(word)){duplicates++;continue}
+  words.add(word)
+ }
+ if(!words.size&&!duplicates&&!invalid)throw Error('The file contains no words.')
+ // Sign and install once, so a rejected upload never leaves a partial dictionary.
+ if(words.size)await editWords([...words],topic,'')
+ return {added:words.size,duplicates,invalid,firstInvalid}
 }
 export async function editWords(words,topic,definition,remove=false){
  if(!loaded)throw Error('Dictionary is still loading.')
