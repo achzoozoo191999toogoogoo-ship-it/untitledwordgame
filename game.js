@@ -1,11 +1,13 @@
-import {common,lex,norm,has,choice,random,shuffle,range,target,candidate} from './dictionary.js'
+import {common,lex,norm,has,choice,random,shuffle,range,target,candidate,topicsFor} from './dictionary.js'
 import {elements,roman,problem,crossword} from './quiz.js'
 
 export const modes={normal:'Word Chain',word_battle:'Word Battle',all_words:'All words',reverse_chain:'Reverse Word Chain',middle_chain:'Middle Letter Chain',first_letter:'First Letter Rush',last_letter:'Last Letter Rush',typing_battle:'Word Typing Battle',chain_battle:'Chain Battle',scramble:'Scramble',initial_quiz:'Initial Quiz',panel_flip:'Word Panel Flip',word_rain:'Word Rain',five_letter_relay:'Five Letter Relay',drawing_quiz:'Drawing Quiz',word_mix:'Word Mix',word_overlap:'Word Overlap',reverse_overlap:'Reverse Word Overlap',speed_quiz:'Speed Quiz',calculation_battle:'Calculation Battle',calculation_relay:'Calculation Relay',calculation_crossword:'Calculation Crossword','369':'369'}
 export const order=[...Object.keys(modes).slice(1),'369']
 export const levels=['New','Beginner','Average','Pro','Ultra','Aleph','Transcendent','Spectator']
 export const times=[1,2,3,5,10,15,30,45,60,90,120,150,180,240,300]
-export const defaults={title:'Word Chain',capacity:10,rounds:5,time:60,mode:'normal',mission:true,double:false,short:false,long:false,topics:[],quiz:'elements'}
+export const defaults={title:'Word Chain',capacity:10,rounds:5,time:60,mode:'normal',mission:true,double:false,multi:false,fixed:false,short:false,long:false,topics:[],quiz:'elements'}
+export const missionRules=[['mission','Mission'],['double','Double mission'],['multi','Multi-mission'],['fixed','Fixed mission'],['short','No long words'],['long','No short words']]
+export const missions=m=>Array.isArray(m)?m:m?[m]:[]
 export const boards=['word_mix','drawing_quiz','calculation_crossword','word_rain','panel_flip']
 export const personal=['calculation_relay','chain_battle','word_rain']
 export const chain=['normal','word_battle','all_words','reverse_chain','middle_chain','word_overlap','reverse_overlap']
@@ -17,6 +19,26 @@ export const segment=t=>[95,81,68,56,45,35,26,18,11,5].filter(x=>t<x).length
 export const seconds=t=>(150-14*segment(t))/10
 
 const alphabet='abcdefghijklmnopqrstuvwxyz'
+function initialMission(cfg){
+ if(!cfg.mission)return ''
+ const pool=cfg.double?'jqxz':alphabet
+ return cfg.multi?shuffle([...pool]).slice(0,3):choice(pool)
+}
+function claimMission(s,word){
+ const slots=[...missions(s.mission)]
+ let hits=0
+ for(const [i,text] of slots.entries()){
+  const count=word.split(text).length-1
+  if(!count)continue
+  hits+=count
+  if(!s.cfg.fixed){
+   const pool=s.cfg.double?'jqxz':alphabet
+   slots[i]=choice([...pool].filter(c=>!slots.includes(c)))
+  }
+ }
+ if(hits&&!s.cfg.fixed)s.mission=slots.length===1?slots[0]:slots
+ return hits*(s.cfg.double?40:20)
+}
 const waits=[[6,8],[4,6],[3,4],[2,3],[0,0],[0,0],[0,0]]
 const caps=[9,11,14,29,99,299,Infinity]
 const next=(m,w)=>{
@@ -37,7 +59,7 @@ export function valid(w,s,p,used){
  if(!w||!has(w)||used.has(w)||(!free&&!/^[a-z0-9]+$/.test(w)))return false
  const length=w.replace(/[^a-z0-9]/g,'').length
  if(!length||(long&&length<10)||(short&&length>9))return false
- if(m==='word_battle')return lex.tags.get(w)?.includes(s.topic)
+ if(m==='word_battle')return topicsFor(w).includes(s.topic)
  if(free)return true
  if(m==='word_mix')return mixFits(w,s.letters)
  if(m==='middle_chain')return r.includes(w[0])
@@ -75,7 +97,8 @@ export class Match {
   this.nextStarter=s.players.find(p=>p.id===s.turn&&p.lost)?.id
   s.round++
   const letter=s.header[s.round-1]
-  Object.assign(s,{phase:'intro',until:t+this.durations.round,req:letter,letter,history:[],chain:0,example:'',last:null,turn:null,artist:null,topic:null,board:null,hold:0,prompt:'',letters:'',strokes:[],mission:s.cfg.double?choice('jqxz'):s.cfg.mission?choice(alphabet):''})
+  const mission=s.cfg.fixed&&s.round>1?s.mission:initialMission(s.cfg)
+  Object.assign(s,{phase:'intro',until:t+this.durations.round,req:letter,letter,history:[],chain:0,example:'',last:null,turn:null,artist:null,topic:null,board:null,hold:0,prompt:'',letters:'',strokes:[],mission})
   this.used=new Set();this.own=new Map();this.due=new Map();this.answers=new Map();this.answer=null
   for(const p of s.players){
    Object.assign(p,{req:letter,done:0,tiles:0,hp:100,lost:false,wpm:0,rain:[],problem:'',last:null})
@@ -192,6 +215,17 @@ export class Match {
   const opts={required:req,reverse:m==='last_letter'||m==='reverse_chain'||m==='reverse_overlap'&&s.chain>0,topic:s.topic,used,allow:w=>valid(w,s,p,used),cap:example?Infinity:caps[skill],skill}
   return candidate(opts)||(m==='middle_chain'&&s.req.length>1?candidate({...opts,required:s.req.replace(req,'')}):null)
  }
+ setMission({slot,value,round,game}={}){
+  const s=this.s
+  if(s.phase!=='play'||s.game!==game||s.round!==round||typeof value!=='string')return false
+  const text=norm(value),slots=[...missions(s.mission)]
+  if(!text||text.length>64||!Number.isInteger(slot)||slot<0||slot>=Math.max(slots.length,1))return false
+  if(slots.some((m,i)=>i!==slot&&m===text))return false
+  slots[slot]=text
+  s.mission=slots.length===1?text:slots
+  this.emit('settings')
+  return true
+ }
  submit(id,raw,t=Date.now(),clue=-1){
   const s=this.s,m=this.mode,p=this.active.find(x=>x.id===id),turn=turns.includes(m)
   if(!p||typeof raw!=='string'||raw.length>1500||s.phase!=='play'||s.hold||t>=s.end||id===s.artist||turn&&(id!==s.turn||t>=s.deadline))return
@@ -227,9 +261,9 @@ export class Match {
   const len=w.replace(/[^a-z0-9]/g,'').length,base=10+3*len+Math.floor(len*len/4)
   const left=roundLeft(s,t),sec=turn?s.turnLen:seconds(left)
   const speed=Math.max(0,Math.min(1,turn?(s.deadline-t)/(sec*1000):left/s.cfg.time))
-  const bonus=s.mission?(w.split(s.mission).length-1)*(s.cfg.double?40:20):0
+  const mission=s.mission,bonus=claimMission(s,w)
   const score=base+Math.floor(base*speed*.4)+bonus+Math.min(20,personal.includes(m)?p.done:s.chain)*2
-  const entry={w,id,name:p.name,score,bonus,t,sec,left:turn?s.turnRemaining:left,no:++this.seq}
+  const entry={w,id,name:p.name,score,bonus,mission,t,sec,left:turn?s.turnRemaining:left,no:++this.seq}
   p.points+=score;p.done++;p.last=entry;s.last=entry;s.chain++
   if(m==='typing_battle')p.wpm=Math.round(12000*w.length/Math.max(100,t-s.asked))
   s.history.unshift(entry);s.history.length=Math.min(50,s.history.length)

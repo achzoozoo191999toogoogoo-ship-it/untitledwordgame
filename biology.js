@@ -1,0 +1,87 @@
+import {localData} from './storage.js'
+
+// Keep a small index over sorted text, not one JS object per taxon.
+const storageKey='uwg-biology-pack-v1'
+let blocks=[],count=0,busy=false
+export const packCount=()=>count
+export function inBiology(word){
+ if(!blocks.length||!word||word.includes('\n'))return false
+ let lo=0,hi=blocks.length
+ while(lo<hi){
+  const mid=(lo+hi)>>>1
+  if(blocks[mid].first<=word)lo=mid+1
+  else hi=mid
+ }
+ return lo>0&&blocks[lo-1].text.includes('\n'+word+'\n')
+}
+export function biologySample(){
+ if(!blocks.length)return ''
+ const {text}=blocks[Math.floor(Math.random()*blocks.length)]
+ const pos=1+Math.floor(Math.random()*(text.length-1))
+ const start=text.lastIndexOf('\n',pos-1)+1
+ return text.slice(start,text.indexOf('\n',pos))
+}
+async function parse(blob,existing,progress){
+ const result=[]
+ let added=0,duplicates=0,tail='',prev='',pending=[],size=0,yieldAt=performance.now()+25
+ const flush=()=>{
+  if(!pending.length)return
+  result.push({first:pending[0],text:'\n'+pending.join('\n')+'\n'})
+  pending=[];size=0
+ }
+ const reader=blob.stream().pipeThrough(new TextDecoderStream('utf-8',{fatal:true})).getReader()
+ try{
+  while(true){
+   const {done,value}=await reader.read()
+   const lines=(tail+(value||'')).split('\n')
+   tail=done?'':lines.pop()
+   if(tail.length>1501)throw Error('Biology pack line is too long.')
+   for(let word of lines){
+    if(!word)continue
+    if(existing){
+     word=word.trim().toLowerCase()
+     if(!word)continue
+     if(word.length>1500||!/^[a-z0-9]+(?: [a-z0-9]+)*$/.test(word))throw Error('Invalid Biology pack line: '+(added+duplicates+1))
+     if(word<prev)throw Error('Large Biology files must be sorted alphabetically (ASCII).')
+     if(word===prev||existing(word)){prev=word;duplicates++;continue}
+     prev=word
+    }
+    pending.push(word)
+    added++
+    size+=word.length+1
+    if(size>=4096)flush()
+   }
+   if(done)break
+   if(performance.now()>=yieldAt){
+    progress?.(added)
+    await new Promise(resolve=>setTimeout(resolve,0))
+    yieldAt=performance.now()+25
+   }
+  }
+ }finally{await reader.cancel().catch(()=>{})}
+ flush()
+ return {result,added,duplicates}
+}
+export async function restoreBiology(){
+ busy=true
+ try{
+  const blob=await localData(storageKey)
+  if(blob){
+   const pack=await parse(blob)
+   blocks=pack.result;count=pack.added
+  }
+ }finally{busy=false}
+}
+export async function installBiology(file,existing,progress){
+ if(busy)throw Error('Biology is still loading.')
+ if(file?.size>256*1024*1024)throw Error('Biology packs are limited to 256 MB.')
+ busy=true
+ try{
+  const {result,added,duplicates}=file?await parse(file,existing,progress):{result:[],added:0,duplicates:0}
+  if(file&&!added)throw Error('No new Biology entries.')
+  // Save the compact, validated data before switching the active index.
+  await localData(storageKey,file?new Blob(result.map(b=>b.text.slice(1))):null)
+  blocks=result;count=added
+  return {added,duplicates}
+ }finally{busy=false}
+}

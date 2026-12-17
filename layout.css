@@ -116,7 +116,17 @@ footer{background:white}
 #prediction{flex:1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;text-align:center;color:#164e87}
 #send{width:88px}
 .pref{display:grid;gap:8px}
-.adminTab{background:#95efe1}
+.initial.botInitial{background:#bdbdbd;color:#393939}
+.adminTab{
+ background:linear-gradient(90deg,#ffb2bc,#ffd1a3,#fff4a5,#aaf4b9,#a1edff,#b7beff,#ecb4ff,#ffb2bc,#ffd1a3,#fff4a5,#aaf4b9,#a1edff,#b7beff,#ecb4ff,#ffb2bc);
+ background-size:400% 100%;
+ animation:adminSpectrum 5s linear infinite
+}
+@keyframes adminSpectrum{to{background-position:66.66667% 0}}
+@media(prefers-reduced-motion:reduce){.adminTab{animation:none}}
+#setMission{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:10px 0}
+#setMission input{flex:1;min-width:90px}
+#setMission select{max-width:120px}
 .room.playing{background:linear-gradient(120deg,#a6a6a6,#939393);color:#161616;opacity:1}
 .room.playing:after{content:"Play";color:#ffffff20}
 .room.playing:before{opacity:.19}
@@ -309,6 +319,8 @@ dialog:has(#botSettings){width:min(390px,94%)}
 #badges strong{position:absolute;left:0;top:55%;width:100%;text-shadow:0 1px 5px #141414;text-align:center;font:700 30px/1.1 Source,Arial}
 .double #badges #mission{background-color:transparent}
 .double #mission strong{color:#ffe140}
+#mission strong.wideMission{font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-inline:7px}
+@media(max-width:780px){#mission strong.wideMission{font-size:10px;padding-inline:1px}}
 #history{width:100%;display:flex;margin:6px 0 18px;height:45px;overflow:auto hidden;gap:6px;scrollbar-width:none}
 #history:empty{height:45px;margin:6px 0 18px}
 .stage:has(.board) #history:empty{height:0}

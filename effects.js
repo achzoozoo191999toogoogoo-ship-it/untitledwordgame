@@ -1,6 +1,6 @@
 export const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 import {cue} from './audio.js'
-import {segment} from './game.js'
+import {segment,missions} from './game.js'
 // Each slot represents one of the first eight ticks of a 96-tick turn.
 const beats=[[],[0],[0,4],[0,3,6],[0,3,4,6],[0,1,3,4,6],[0,1,3,4,5,6],[0,1,3,4,5,6,7],[0,1,2,3,4,5,6,7]]
 beats[9]=Array.from({length:9},(_,i)=>i*8/9)
@@ -12,11 +12,22 @@ function setShake(px){
 }
 export function reset(){fx=shake=rejected=null;setShake(0)}
 export function fail(w,t=performance.now()){rejected={t,w};cue('Fail')}
+function missionMarks(word,mission){
+ const marks=new Uint8Array(word.length)
+ for(const m of missions(mission)){
+  if(!m||typeof m!=='string')continue
+  for(let i=word.indexOf(m);i>=0;i=word.indexOf(m,i+m.length)){
+   for(let j=i;j<i+m.length;j++)marks[j]|=1
+   marks[i+m.length-1]|=2
+  }
+ }
+ return marks
+}
 export function reveal(e,s,show,t=performance.now()){
  const word=e.w,n=word.length,ms=e.sec*1000/96,slots=beats[n]
  const beatAt=8*ms
  const num=segment(e.left)
- fx={t,word,n,ms,slots,beatAt,num,show,cursor:0,beat:false,mission:s.mission}
+ fx={t,word,n,ms,slots,beatAt,num,show,cursor:0,beat:false,mission:missionMarks(word,e.mission??s.mission)}
  if(n>=10&&show&&localStorage.uwgCalm!=='1'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)shake={n,t}
  rejected=null
 }
@@ -24,7 +35,7 @@ export function reveal(e,s,show,t=performance.now()){
 function shortWord(label,f,count,age){
  if(label._fx!==f){
   label._fx=f;label._text=null
-  label.innerHTML=[...f.word].map(c=>'<span class="glyph'+(c===f.mission?' hitMission':'')+'">'+esc(c)+'</span>').join('')
+  label.innerHTML=[...f.word].map((c,i)=>'<span class="glyph'+(f.mission[i]?' hitMission':'')+'">'+esc(c)+'</span>').join('')
  }
  for(let i=0;i<count;i++){
   const glyph=label.children[i]
@@ -36,7 +47,17 @@ function shortWord(label,f,count,age){
 export function drawText(label,raw,mission='',size=20,count=Infinity){
  // Keep the whole typed prefix in the DOM. Native ellipsis is recalculated at each beat size.
  const word=raw.slice(0,count)
- const text=mission&&word.includes(mission)?word.split(mission).map(esc).join('<mark>'+esc(mission)+'</mark>'):esc(word)
+ let text=''
+ if(!mission)text=esc(word)
+ else{
+  const marks=mission instanceof Uint8Array?mission:missionMarks(word,mission)
+  for(let i=0;i<word.length;){
+   const hit=!!marks[i],start=i++
+   while(i<word.length&&!!marks[i]===hit)i++
+   const run=esc(word.slice(start,i))
+   text+=hit?'<mark>'+run+'</mark>':run
+  }
+ }
  if(label._text!==text){label._fx=null;label.innerHTML=text;label._text=text}
  label.style.fontSize=size+'px'
 }
@@ -52,9 +73,8 @@ export function frame(now,label,prompt,s){
   const f=fx,a=now-f.t
   const count=f.slots?f.slots.filter(x=>x*f.ms<=a).length:Math.min(f.n,1+Math.floor(a*f.n/f.beatAt))
   if(f.cursor<count){
-   const piece=f.word.slice(f.cursor,count)
    cue(f.n>=10?'Al':'As'+f.num)
-   if(f.mission&&piece.includes(f.mission))cue('Mission')
+   for(let i=f.cursor;i<count;i++)if(f.mission[i]&2)cue('Mission')
    f.cursor=count
   }
   if(!f.beat&&a>=f.beatAt){cue('K'+f.num);f.beat=true}

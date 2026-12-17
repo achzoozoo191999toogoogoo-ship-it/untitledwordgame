@@ -1,3 +1,4 @@
+import {inBiology,biologySample,packCount} from './biology.js'
 export const norm=s=>s.normalize('NFKC').toLowerCase().replace(/\u00ad/g,'').trim().replace(/\s+/g,' ')
 export const choice=a=>a[Math.floor(Math.random()*a.length)]
 export const range=n=>Array.from({length:n},(_,i)=>i)
@@ -50,7 +51,10 @@ export async function load(progress){
   else lex.defs[w]=[...new Set([...lex.defs[w],...notes[w]])]
  }
 }
-export const has=w=>lex.base.has(w)||lex.tags.has(w)
+export const hasStandard=w=>lex.base.has(w)||lex.tags.has(w)
+export const has=w=>hasStandard(w)||inBiology(w)
+export const topicsFor=w=>lex.tags.get(w)??(inBiology(w)?['Biology']:[])
+export const wordCount=()=>lex.keys.length+packCount()
 export function target(letter,length=0,exclude=new Set(),long=false,short=false){
  const allowed=w=>!exclude.has(w)&&(!length||w.length===length)&&(!long||w.length>=10)&&(!short||w.length<=9)
  const pool=lex.targets[letter]||[]
@@ -66,6 +70,12 @@ export function candidate({required='',reverse=false,topic='',used,allow,cap,ski
  const order=Math.random()<.25?[1,0]:[0,1]
  const pools=topic?[lex.topics[topic]||[]]:order.map(i=>required?lex.index[i][(reverse?'-':'')+(reverse?required.at(-1):required[0]) ]||[]:i?lex.topics[choice(Object.keys(lex.topics))]:lex.keys)
  const valid=w=>w&&w.length<=cap&&!used.has(w)&&allow(w)
+ if(topic==='Biology'&&packCount()&&Math.random()<.75){
+  for(let i=0;i<40;i++){
+   const w=biologySample()
+   if(valid(w))return w
+  }
+ }
  if(skill===0&&!topic){
   const easy=common.filter(valid)
   if(easy.length)return choice(easy)

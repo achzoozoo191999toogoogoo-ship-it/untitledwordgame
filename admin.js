@@ -1,4 +1,5 @@
-import {lex,norm,has} from './dictionary.js'
+import {lex,norm,has,hasStandard} from './dictionary.js'
+import {restoreBiology,installBiology} from './biology.js'
 
 const publicKey='MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEBuSXyBZuCslFLaCBnwRR+7XCuIPFLO3RSdXPPL5Tj5p6PXjJMXJw0iO3YwnKml9z4pgq/5mo3sOGq0SM6q34Iw=='
 const curve={name:'ECDSA',namedCurve:'P-256'}
@@ -20,7 +21,10 @@ async function readKey(file){
   return key
  }catch{throw Error('Invalid admin key.')}
 }
-export async function unlock(file){signer=await readKey(file)}
+export async function unlock(file){
+ if(!/\.uwgkey$/i.test(file?.name||''))throw Error('Choose a .uwgkey file.')
+ signer=await readKey(file)
+}
 export async function ownerCertificate(identity,file){
  return sign({kind:'uwg-gm-v1',identity},signer||await readKey(file))
 }
@@ -74,7 +78,7 @@ function validate(rows,restoring=false){
    if(restoring)continue
    throw Error(word+' is already in the built-in dictionary.')
   }
-  next.set(word,{word,topic,definition})
+  next.set(word,{word,topic:norm(topic)==='plants'?'Biology':topic,definition})
  }
  return next
 }
@@ -116,11 +120,14 @@ function apply(packet,data,next,editing){
  onChange?.()
  return true
 }
-export async function importWords(file,topic){
+export async function importWords(file,topic,progress){
  if(!unlocked())throw Error('Admin access required.')
  if(!loaded)throw Error('Dictionary is still loading.')
  if(!/\.uwgdxe$/i.test(file.name))throw Error('Choose a .uwgdxe file.')
- if(file.size>2*1024*1024)throw Error('Choose a file no larger than 2 MB.')
+ if(file.size>2*1024*1024){
+  if(norm(topic)!=='biology')throw Error('For a large Biology pack, choose the Biology topic.')
+  return {...await installBiology(file,hasStandard,progress),invalid:0,local:true}
+ }
  let content
  try{content=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())}
  catch{throw Error('Cannot read file. Use UTF-8 plain text.')}
@@ -171,6 +178,7 @@ export async function startWords(change){
   }
  })
  try{await acceptWords(JSON.parse(localStorage.getItem(storageKey)))}catch{}
+ try{await restoreBiology()}catch(err){console.warn('Biology pack unavailable',err)}
  change()
  fetch('uwg-words.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(acceptWords).catch(()=>{})
 }

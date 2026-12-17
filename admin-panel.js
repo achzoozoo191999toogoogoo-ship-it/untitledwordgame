@@ -1,5 +1,7 @@
 import {lex,norm} from './dictionary.js'
 import {esc} from './effects.js'
+import {missions} from './game.js'
+import {packCount,installBiology} from './biology.js'
 import {announcementEditor} from './announcements.js'
 import {unlocked,unlock,lock,entries,editWords,importWords,snapshot} from './admin.js'
 
@@ -49,12 +51,14 @@ export function panel({popup,icon,room,self,authChanged,issue},section='words'){
   '<a href="example.uwgdxe" download>Template</a></div></form>'+
   '<div class="adminNav"><strong id="customCount"></strong>'+tool('export',icon('Download'),'Export uwg-words.json')+
   '<a target="_blank" rel="noopener noreferrer" href="https://github.com/fleroxatin/untitledwordgame/upload/main" title="Publish uwg-words.json">GitHub upload</a></div>'+
+  '<div id="biologyPack" class="adminNav" hidden><span></span>'+action('removePack','Remove pack')+'</div>'+
   '<input id="wordSearch" type="search" aria-label="Search custom words" placeholder="Search custom words"><div id="customList"></div>'
  const form=$('#wordEditor'),f=form.elements,cancel=$('[data-tool="cancel"]')
  const upload=$('#importWords'),fileInput=$('#wordFile')
  form.after($('#adminNote'))
  function selectedTopic(){
   const topic=f.topic.value.trim()
+  if(norm(topic)==='plants')return 'Biology'
   return Object.keys(lex.topics).find(t=>norm(t)===norm(topic))||topic
  }
  function clear(){
@@ -63,6 +67,8 @@ export function panel({popup,icon,room,self,authChanged,issue},section='words'){
   cancel.hidden=true
  }
  function list(){
+  $('#biologyPack').hidden=!packCount()
+  $('#biologyPack span').textContent='Biology (this browser): '+packCount().toLocaleString('en-US')
   const all=entries(),q=norm($('#wordSearch').value)
   $('#customCount').textContent=all.length.toLocaleString('en-US')+' custom words'
   $('[data-tool="export"]').disabled=!snapshot()
@@ -83,18 +89,25 @@ export function panel({popup,icon,room,self,authChanged,issue},section='words'){
   }
  }
  cancel.onclick=clear
+ $('[data-tool="removePack"]').onclick=async()=>{
+  if(!unlocked()||!confirm('Remove the Biology pack from this browser?'))return
+  try{await installBiology(null);list();note('Biology pack removed.')}catch(err){note(err.message)}
+ }
  upload.onclick=()=>{if(f.topic.reportValidity())fileInput.click()}
  fileInput.onchange=async()=>{
   const file=fileInput.files[0]
   fileInput.value=''
   if(!file)return
+  if(/^biology\.uwgdxe$/i.test(file.name))f.topic.value='Biology'
   const topic=selectedTopic()
+  if(file.size>2*1024*1024&&packCount()&&!confirm('Replace the Biology pack in this browser?'))return
   upload.disabled=true
   try{
-   const {added,duplicates,invalid,firstInvalid}=await importWords(file,topic)
+   const {added,duplicates,invalid,firstInvalid,local}=await importWords(file,topic,n=>{if(form.isConnected)note('Indexing Biology: '+n.toLocaleString('en-US'))})
    if(!form.isConnected)return
    $('#wordSearch').value=''
    list()
+   if(local)return note('Installed '+added.toLocaleString('en-US')+' Biology words in this browser. Skipped '+duplicates+' duplicates.')
    note('Added '+added+' to '+topic+'. Duplicates: '+duplicates+'. Invalid lines: '+invalid+'.'+
     (invalid?' First invalid line: '+firstInvalid+'. Use English letters, numbers and spaces only (up to 1,500 characters).':''))
   }catch(err){if(form.isConnected)note(err.message)}
@@ -125,6 +138,39 @@ export function panel({popup,icon,room,self,authChanged,issue},section='words'){
 export function renderRoom(s,self,issue,icon){
  if(!document.querySelector('dialog[open] #admin [data-tool="room"][aria-pressed=true]'))return
  const target=$('#adminBody')
+ // Keep the editor outside the frequently redrawn player list.
+ let form=$('#setMission')
+ if(s.phase!=='play'||form?.dataset.round!==String(s.round)){
+  form?.remove()
+  form=null
+ }
+ if(s.phase==='play'){
+  if(!form){
+   target.insertAdjacentHTML('beforebegin','<form id="setMission"><select name="slot" aria-label="Mission slot"></select><input name="value" aria-label="New mission" placeholder="New mission" required maxlength="64" autocomplete="off"><button type="submit" class="green">Set mission</button></form>')
+   form=$('#setMission')
+   form.dataset.round=s.round
+   const {round,game}=s
+   form.onsubmit=async e=>{
+    e.preventDefault()
+    const slot=Number(form.elements.slot.value),value=norm(form.elements.value.value)
+    if(!value||value.length>64)return note('Enter a mission of up to 64 characters.')
+    if([...form.elements.slot.options].some(o=>Number(o.value)!==slot&&o.dataset.mission===value))return note('That mission is already active.')
+    try{
+     await issue('mission',{slot,value,game,round})
+     form.elements.value.value=''
+     note('')
+    }catch(err){note(err.message)}
+   }
+  }
+  const select=form.elements.slot,values=missions(s.mission)
+  const options=values.length?values:['Off']
+  options.forEach((v,i)=>{
+   const option=select.options[i]||select.appendChild(new Option('',String(i)))
+   option.textContent=(i+1)+': '+v
+   option.dataset.mission=v
+  })
+  select.length=options.length
+ }
  const controls=(s.phase==='play'?action('endRound','End round'):'')+
   (['start','intro','play','over'].includes(s.phase)?action('stop','Stop game'):'')+
   action('clearChat','Clear chat')+action('closeRoom','Close room')

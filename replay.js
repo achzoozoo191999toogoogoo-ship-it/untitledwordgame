@@ -5,8 +5,9 @@ import {esc} from './effects.js'
 const format='UWG-Replay/1'
 const stateKeys='phase round mission turn artist topic prompt req letter example letters chain end pauseUntil turnRemaining turnBegan turnLen turnLeft deadline hold'.split(' ')
 const playerKeys='id name bot spec gm xp color points lost wpm done tiles hp req problem team'.split(' ')
-const eventKeys='type id w t no score left sec'.split(' ')
-const cfgKeys='title mode time rounds double capacity'.split(' ')
+const eventKeys='type id w t no score left sec mission'.split(' ')
+const cfgKeys='title mode time rounds mission multi fixed double capacity'.split(' ')
+const validMission=m=>text(m,64)||(Array.isArray(m)&&m.length===3&&m.every(t=>text(t,64)&&t.length))
 const select=(obj,keys)=>Object.fromEntries(keys.filter(k=>obj[k]!=null).map(k=>[k,obj[k]]))
 let tape,previous,latest
 const restored=localData('latestReplay').then(file=>{if(!latest&&file?.format===format)latest=file}).catch(()=>{})
@@ -89,6 +90,7 @@ export function validate(file){
    else check(++strokes<=9000&&Array.isArray(d)&&d.length===6&&d.slice(0,4).every(Number.isFinite)&&color(d[4])&&number(d[5])&&d[5]<=25)
    continue
   }
+  if(e.mission!=null)check(validMission(e.mission))
   if(e.type==='Fail'||e.type==='word')check(text(e.w)&&text(e.id,60))
   if(e.type==='word')check(number(e.t)&&number(e.no)&&number(e.score)&&number(e.left)&&number(e.sec)&&e.sec>0&&e.sec<=15)
   check(d&&typeof d==='object'&&!Array.isArray(d))
@@ -108,7 +110,8 @@ export function validate(file){
    }
    check(stateKeys.includes(k))
    state[k]=v
-   if(v!=null)check(['mission','turn','artist','topic','prompt','req','letter','example','letters','phase'].includes(k)?text(v):number(v))
+   if(k==='mission'){check(v==null||validMission(v));continue}
+   if(v!=null)check(['turn','artist','topic','prompt','req','letter','example','letters','phase'].includes(k)?text(v):number(v))
   }
   if(e.type==='GameStart')check(d.players&&d.phase==='start')
   if(e.type==='RoundStart')strokes=0

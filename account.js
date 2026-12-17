@@ -1,5 +1,6 @@
 import {esc} from './effects.js'
 import * as admin from './admin.js'
+import {localData} from './storage.js'
 
 const endpoint='https://uwg-rankings.russet-sugar-9640.chatgpt.site/account'
 const encoder=new TextEncoder()
@@ -8,7 +9,37 @@ export const signedIn=()=>!!user
 export const owner=()=>!!user?.gm
 export const profileKey=key=>user?key+':'+user.identity:key
 export const guest=()=>({name:localStorage.uwgName,xp:Number(localStorage.uwgXP)||0})
-const current=()=>user?{name:user.name,xp:Math.max(user.xp,Number(localStorage[profileKey('uwgXP')])||0)}:guest()
+function current(){
+ if(!user)return guest()
+ const key=profileKey('uwgXP')
+ const xp=Math.max(user.xp,Number(localStorage[key])||0)
+ localStorage[key]=String(xp)
+ return {name:user.name,xp}
+}
+
+// Only the revocable session survives a tab close. The admin signer stays in memory.
+const sessionKey='uwg-account-session-v1'
+async function remember(secret){
+ try{
+  const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt'])
+  const iv=crypto.getRandomValues(new Uint8Array(12))
+  const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,encoder.encode(secret))
+  await localData(sessionKey,{key,iv,data})
+  sessionStorage.removeItem('uwgSession')
+ }catch{sessionStorage.uwgSession=secret}
+}
+async function remembered(){
+ try{
+  const record=await localData(sessionKey)
+  if(!record)return
+  const {key,iv,data}=record
+  return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv},key,data))
+ }catch{return}
+}
+async function forget(secret){
+ sessionStorage.removeItem('uwgSession')
+ if(await remembered()===secret)await localData(sessionKey,null)
+}
 
 async function request(action,params){
  let r,data
@@ -21,13 +52,15 @@ async function request(action,params){
  return data
 }
 export async function resume(actor){
- const saved=sessionStorage.uwgSession
+ const legacy=sessionStorage.uwgSession
+ const saved=legacy||await remembered()
  if(saved){
   try{
    user=await request('resume',{token:saved,actor})
    token=saved
+   if(legacy)await remember(saved)
   }catch(err){
-   if(err.status===401)sessionStorage.removeItem('uwgSession')
+   if(err.status===401)await forget(saved)
    throw err
   }
  }
@@ -74,7 +107,8 @@ export function accountDialog({popup,icon},me,change){
     if(!form.closest('dialog[open]'))return
     const {token:secret,...profile}=await request(register?'register':'login',{username,proof,actor:me.id,...(register?{xp:me.xp}:{})})
     if(!form.closest('dialog[open]')){request('logout',{token:secret}).catch(()=>{});return}
-    sessionStorage.uwgSession=token=secret
+    await remember(secret)
+    token=secret
     user=profile
     if(register){
      for(const key of ['uwgPicture','uwgGames'])if(localStorage[key]){
@@ -116,7 +150,7 @@ export function accountDialog({popup,icon},me,change){
   out.disabled=true
   if(link)link.disabled=true
   const old=token
-  sessionStorage.removeItem('uwgSession')
+  await forget(old)
   token=user=null
   admin.lock()
   change(current())

@@ -1,10 +1,10 @@
-import {lex,has,norm} from './dictionary.js'
-import {modes,order} from './game.js'
+import {lex,has,norm,topicsFor} from './dictionary.js'
+import {modes,order,missionRules} from './game.js'
 import {rooms} from './network.js'
 import {esc} from './effects.js'
 
 const $=q=>document.querySelector(q)
-const rules=[['mission','Mission'],['double','Double mission'],['short','No long words'],['long','No short words'],['human','No bots'],['recent','Exclude last room']]
+const rules=[...missionRules,['human','No bots'],['recent','Exclude last room']]
 let recount
 export function refreshQuick(){
  if($('#quickJoin'))recount()
@@ -45,7 +45,7 @@ export function quick({popup,join,option,code}){
 const saved=()=>JSON.parse(localStorage.uwgWordbook||'[]')
 function save(words){localStorage.uwgWordbook=JSON.stringify(words)}
 function meaning(w){
- const tags=(lex.tags.get(w)||[]).map(t=>'<span class="tag">&lt;'+esc(t)+'&gt;</span>').join(' ')
+ const tags=topicsFor(w).map(t=>'<span class="tag">&lt;'+esc(t)+'&gt;</span>').join(' ')
  const defs=Object.hasOwn(lex.defs,w)?lex.defs[w].map((d,i)=>'<div><span class="index">['+(i+1)+']</span> '+esc(d)+'</div>').join(''):''
  return tags+defs||'<em>No definition available</em>'
 }

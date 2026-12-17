@@ -8,8 +8,8 @@ import * as account from './account.js'
 import {panel,renderRoom} from './admin-panel.js'
 import * as announcements from './announcements.js'
 import {profileArt,disc,editPicture,myPicture,pictureOK,portrait} from './art.js'
-import {lex,load,norm,range,random} from './dictionary.js'
-import {Match,valid,modes,order,levels,turns,wordReveals,roundLeft,chain,personal,boards,times,defaults,colors} from './game.js'
+import {lex,load,norm,range,random,topicsFor,wordCount} from './dictionary.js'
+import {Match,valid,modes,order,levels,turns,wordReveals,roundLeft,chain,personal,boards,times,defaults,colors,missions,missionRules} from './game.js'
 import {net,selfID as id,people,rooms} from './network.js'
 import {reset,frame,reveal,fail,esc} from './effects.js'
 import {cue,isMuted,toggle,syncMusic,stopAll,introDurations} from './audio.js'
@@ -51,10 +51,14 @@ function status(message){
  $('#status').innerHTML='<i></i>'+ (message?esc(message):title()+' <b>·</b> '+(s?modes[s.cfg.mode]+' <b>·</b> '+s.players.length+' / '+s.cfg.capacity+' players':(people.size+1)+' player'+(people.size?'s':'')+' <b>·</b> '+rooms.size+' rooms'))
  if(message)errorTimer=setTimeout(()=>status(),3600)
 }
+function missionSummary(cfg){
+ if(!cfg.mission)return ''
+ return [cfg.fixed?'Fixed':'',cfg.double?'Double':'',cfg.multi?'Multi-mission':'Mission'].filter(Boolean).join(' ')
+}
 function headers(){
  $('#account').innerHTML='<strong>'+esc(me.name)+'</strong>'+(!s?btn('account',account.signedIn()?'Account':'Log in','','UserRound'):'')
  $('#shell').className=s?'inroom':'home'
- const adminTab=hasDevAccess()?btn('admin','Admin','adminTab','KeyRound'):''
+ const adminTab=admin.unlocked()?btn('admin','Admin','adminTab'):''
  if(movie){
   $('#actions').innerHTML=btn('audio','','navicon mute',isMuted()?'VolumeX':'Volume2',isMuted()?'Enable sound':'Mute sound')+btn('dict','Dictionary','dictTab')+btn('saveReplay','Download','historyTab','Download')+btn('leave','Exit replay','leaveTab')+adminTab
   status()
@@ -69,7 +73,12 @@ function headers(){
  actions+adminTab
  status()
 }
-const readStats=()=>JSON.parse(localStorage[account.profileKey('uwgGames')]||'[]')
+function readStats(){
+ try{
+  const games=JSON.parse(localStorage[account.profileKey('uwgGames')]||'[]')
+  return Array.isArray(games)?games:[]
+ }catch{return []}
+}
 function syncProfile(){
  syncRank(me)?.catch(err=>status(err.message))
 }
@@ -80,7 +89,7 @@ function changeAccount(profile){
  syncProfile()
 }
 function info(){
- popup('Untitled Word Game','<p>'+lex.keys.length.toLocaleString('en-US')+' words · 23 game modes</p><p>Open English WordNet 2026 Plus, Wiktionary, Wordnik, Webster’s and UWG</p><p><a href="credits.txt" target="_blank">Credits and licenses</a></p>')
+ popup('Untitled Word Game','<p>'+wordCount().toLocaleString('en-US')+' words · 23 game modes</p><p>Open English WordNet 2026 Plus, Wiktionary, Wordnik, Webster’s and UWG</p><p><a href="credits.txt" target="_blank">Credits and licenses</a></p>')
 }
 function prefs(){
  popup('Preferences','<div class="pref">'+(s?'':btn('account',account.signedIn()?'Account':'Log in','','UserRound')+(account.signedIn()?'':btn('profile','Player name','','Pencil'))+btn('picture','Profile picture','','UserRound'))+btn('soundPref',isMuted()?'Enable sound':'Mute sound','','Volume2')+btn('motion',localStorage.uwgCalm==='1'?'Enable screen shake':'Disable screen shake')+
@@ -165,7 +174,7 @@ function list(){
  refreshQuick()
  $('#roomCount').textContent='Rooms ['+items.length+']'
  const roomHTML=items.filter(r=>norm(r.name+' '+modes[r.mode]+' '+r.num).includes(q)).map(r=>
- '<button class="room'+(r.playing?' playing':'')+'" data-act="'+esc(r.key)+'" '+(r.playing||r.count>=r.capacity?'disabled':'')+'><div class="roomNum"><i style="background:'+['#64fff0','#ff797b','#ffda65','#92e16b'][r.num%4]+'"></i>'+r.num+'</div><div class="info"><strong>'+esc(r.name)+'</strong><span>'+esc(modes[r.mode])+[r.double?'Double mission':r.mission?'Mission':'',r.short?'No long words':r.long?'No short words':''].filter(Boolean).map(x=>' / '+x).join('')+'</span><small>Rounds '+r.rounds+' &nbsp; '+r.time+'s</small></div><div class="roomEnd">'+r.count+' / '+r.capacity+icon(r.locked?'Lock':'LockOpen')+'</div></button>').join('')||'<p class="emptyRooms">'+(items.length?'No matching rooms.':'No rooms yet.')+'</p>'
+ '<button class="room'+(r.playing?' playing':'')+'" data-act="'+esc(r.key)+'" '+(r.playing||r.count>=r.capacity?'disabled':'')+'><div class="roomNum"><i style="background:'+['#64fff0','#ff797b','#ffda65','#92e16b'][r.num%4]+'"></i>'+r.num+'</div><div class="info"><strong>'+esc(r.name)+'</strong><span>'+esc(modes[r.mode])+[missionSummary(r),r.short?'No long words':r.long?'No short words':''].filter(Boolean).map(x=>' / '+x).join('')+'</span><small>Rounds '+r.rounds+' &nbsp; '+r.time+'s</small></div><div class="roomEnd">'+r.count+' / '+r.capacity+icon(r.locked?'Lock':'LockOpen')+'</div></button>').join('')||'<p class="emptyRooms">'+(items.length?'No matching rooms.':'No rooms yet.')+'</p>'
  const list=$('#rooms')
  if(list._html!==roomHTML){list.innerHTML=roomHTML;list._html=roomHTML}
 }
@@ -220,7 +229,7 @@ function settings(){
  '<label class="modeRow" id="quiz">Quiz topic<select name="quiz">'+[['elements','Chemical element symbols'],['roman','Roman numerals'],['squares','Square numbers']].map(([k,l])=>option(k,l,v.quiz)).join('')+'</select></label>'+
  '<label class="modeRow">Rounds<select name="rounds">'+lengths.map(n=>option(n,n,v.rounds)).join('')+'</select></label>'+
  '<label class="modeRow">Round time<select name="time">'+times.map(t=>option(t,t+'s',v.time,'style="color:'+(tints[t]||'#222')+'"')).join('')+'</select></label>'+
- '<div class="modeRow" role="group" aria-labelledby="rulesLabel"><span id="rulesLabel">Special rules</span><div class="checks">'+[['mission','Mission'],['double','Double mission'],['short','No long words'],['long','No short words']].map(([k,l])=>'<label><input type="checkbox" name="'+k+'" '+(v[k]?'checked':'')+'>'+l+'</label>').join('')+'</div></div>'+
+ '<div class="modeRow" role="group" aria-labelledby="rulesLabel"><span id="rulesLabel">Special rules</span><div class="checks">'+missionRules.map(([k,l])=>'<label><input type="checkbox" name="'+k+'" '+(v[k]?'checked':'')+'>'+l+'</label>').join('')+'</div></div>'+
  '<div id="warning" role="alert"></div><div class="dialogActions"><button type="submit">'+(s?'Save':'Create')+'</button></div></form>')
  const form=$('#config'),f=form.elements
  const adjust=()=>{
@@ -239,13 +248,14 @@ function settings(){
  f.quiz.onchange=adjust
  f.short.onchange=()=>{if(f.short.checked)f.long.checked=false}
  f.long.onchange=()=>{if(f.long.checked)f.short.checked=false}
- f.double.onchange=()=>{if(f.double.checked)f.mission.checked=true}
- f.mission.onchange=()=>{if(!f.mission.checked)f.double.checked=false}
+ const modifiers=[f.double,f.multi,f.fixed]
+ for(const box of modifiers)box.onchange=()=>{if(box.checked)f.mission.checked=true}
+ f.mission.onchange=()=>{if(!f.mission.checked)for(const box of modifiers)box.checked=false}
  adjust()
  form.onsubmit=e=>{
   e.preventDefault()
   let cfg={...Object.fromEntries(new FormData(form)),topics:new FormData(form).getAll('topics')}
-  for(let k of ['mission','double','short','long'])cfg[k]=f[k].checked
+  for(const [k] of missionRules)cfg[k]=f[k].checked
   for(let k of ['capacity','rounds','time'])cfg[k]=Number(cfg[k])
   if(s&&cfg.capacity<s.players.length){$('#warning').textContent='Not enough slots for current players.';return}
   if(cfg.long&&['panel_flip','five_letter_relay'].includes(cfg.mode)){$('#warning').textContent='Five-letter modes require short words.';return}
@@ -262,6 +272,7 @@ function teamBadge(p){
  return '<span class="teamBadge" data-team-color="'+esc(p.team||'Solo')+'">'+teamLabel(p)+'</span>'
 }
 function face(p){
+ if(p.bot!=null)return '<span class="initial botInitial">'+esc(p.name.charAt(0).toUpperCase()||'B')+'</span>'
  const value=movie?movie.file.pictures?.[p.id]:pictures[p.id]
  return portrait(value,p.name.slice(0,1)||'U')
 }
@@ -270,7 +281,7 @@ function waiting(){
  main.className='waiting roomBoard'
  headers();controls();renderProfile()
  const c=s.cfg,count=s.players.filter(p=>!p.spec).length
- const details=[modes[c.mode],c.double?'Double mission':c.mission?'Mission':'',c.short?'No long words':c.long?'No short words':'',c.mode==='word_battle'?c.topics.join(', ')||'Random topic':''].filter(Boolean).join(' / ')
+ const details=[modes[c.mode],...missionRules.filter(([flag])=>c[flag]&&(flag!=='mission'||!(c.double||c.multi||c.fixed))).map(([,name])=>name),c.mode==='word_battle'?c.topics.join(', ')||'Random topic':''].filter(Boolean).join(' / ')
  $('#status').innerHTML='<span>'+title()+'</span><b>Untitled Word Game</b><span title="'+esc(details)+'">'+esc(details)+' &nbsp; '+count+'/'+c.capacity+' &nbsp; Rounds '+c.rounds+' &nbsp; '+c.time+'s</span>'
  main.innerHTML='<div class="teams" aria-label="Team">'+teams.map(t=>'<button type="button" data-act="team:'+t+'" data-team-color="'+t+'" aria-pressed="'+((local().team||'Solo')===t)+'" '+(local().spec?'disabled':'')+'>'+t+'</button>').join('')+'</div>'+
  '<div class="seats">'+devFirst(s.players).map(p=>{
@@ -364,11 +375,14 @@ function stage(){
   const focus=round.querySelector('strong')
   if(focus)round.scrollLeft=focus.offsetLeft+focus.offsetWidth/2-round.clientWidth/2
  }
- $('#mission strong').textContent=s.mission
+ const missionLabel=$('#mission strong'),letters=missions(s.mission)
+ missionLabel.textContent=letters.join(', ')
+ missionLabel.title=missionLabel.textContent
+ missionLabel.classList.toggle('wideMission',missionLabel.textContent.length>3)
  $('#mission').hidden=!s.mission
  $('#chain strong').textContent=m==='chain_battle'?p.done:s.chain
  $('#name').textContent=({first_letter:'Starts with',last_letter:'Ends with',drawing_quiz:'Artist: '+s.players.find(q=>q.id===s.artist)?.name}[m]||'')
- const details=[modes[m],s.cfg.double?'Double mission':s.cfg.mission?'Mission':''].filter(Boolean).join(' / ')
+ const details=[modes[m],missionSummary(s.cfg)].filter(Boolean).join(' / ')
  $('#status').innerHTML='<span>'+title()+'</span><b>Untitled Word Game</b><span>'+esc(details)+' &nbsp; Players '+s.players.filter(q=>!q.spec).length+' / '+s.cfg.capacity+' &nbsp; Round '+Math.max(1,s.round)+' / '+s.cfg.rounds+' &nbsp; '+s.cfg.time+'s</span>'
  const special=board&&s.phase==='play'
  $('#special').hidden=!special
@@ -394,7 +408,7 @@ function renderHistory(m,p,board){
  if(board||!entries.length){list.replaceChildren();list.dataset.first='';return}
  if(previous===String(entries[0].no))return
  list.dataset.first=entries[0].no
- list.innerHTML=entries.map(e=>'<article title="'+esc(e.w)+'"><strong>'+esc(e.w)+'</strong><div>'+((lex.tags.get(e.w)||[]).map(t=>'<span class="tag">&lt;'+esc(t)+'&gt; </span>').join(''))+(Object.hasOwn(lex.defs,e.w)?'[1] '+esc(lex.defs[e.w][0]):'<em>No definition available</em>')+'</div></article>').join('')
+ list.innerHTML=entries.map(e=>'<article title="'+esc(e.w)+'"><strong>'+esc(e.w)+'</strong><div>'+topicsFor(e.w).map(t=>'<span class="tag">&lt;'+esc(t)+'&gt; </span>').join('')+(Object.hasOwn(lex.defs,e.w)?'[1] '+esc(lex.defs[e.w][0]):'<em>No definition available</em>')+'</div></article>').join('')
  list.scrollLeft=0
 }
 function prompt(){
@@ -493,9 +507,17 @@ function results(){
  main.innerHTML='<h2>'+icon('Trophy')+' Game results</h2>'+totals+players.map((p,i)=>'<div class="row"><b>#'+(i+1)+'</b>'+lvl(p)+'<strong>'+esc(p.name)+'</strong>+'+p.points+' XP</div>').join('')
  if(movie)return
  if(replay.hasReplay())main.insertAdjacentHTML('afterbegin','<div class="resultTools">'+btn('saveReplay','Download replay','blue','Download')+'</div>')
- if(localStorage[account.profileKey('uwgLastGame')]!==s.game&&!local()?.spec){
-  me.xp=local().xp;localStorage[account.profileKey('uwgXP')]=String(me.xp);syncProfile();localStorage[account.profileKey('uwgLastGame')]=s.game
-  localStorage[account.profileKey('uwgGames')]=JSON.stringify([{mode:modes[s.cfg.mode],score:local().points,date:new Date().toLocaleDateString('en-US')},...readStats()].slice(0,50))
+ const seat=local()
+ if(seat&&!seat.spec&&localStorage[account.profileKey('uwgLastGame')]!==s.game){
+  const xpKey=account.profileKey('uwgXP'),gamesKey=account.profileKey('uwgGames')
+  const games=readStats()
+  if(games.some(row=>row.game===s.game))return
+  me.xp=Math.max(me.xp,Number(localStorage[xpKey])||0)+seat.points
+  seat.xp=me.xp
+  localStorage[xpKey]=String(me.xp)
+  localStorage[account.profileKey('uwgLastGame')]=s.game
+  localStorage[gamesKey]=JSON.stringify([{game:s.game,mode:modes[s.cfg.mode],score:seat.points,date:new Date().toLocaleDateString('en-US')},...games].slice(0,50))
+  syncProfile()
  }
 }
 function playReplay(file){
@@ -636,7 +658,7 @@ function broadcast(e){
   if(p.bot!=null||p.id===id)continue
   net.send(p.id,{type:'state',s,answer:p.id===s.artist?answer:'',time:Date.now(),e})
  }
- net.listing={playing:s.phase!=='waiting',mission:s.cfg.mission,double:s.cfg.double,short:s.cfg.short,long:s.cfg.long,bots:s.players.some(p=>p.bot!=null&&!p.spec),num:s.num,name:s.cfg.title,mode:s.cfg.mode,count:s.players.length,capacity:s.cfg.capacity,time:s.cfg.time,rounds:s.cfg.rounds,locked:!!secret}
+ net.listing={playing:s.phase!=='waiting',mission:s.cfg.mission,double:s.cfg.double,multi:s.cfg.multi,fixed:s.cfg.fixed,short:s.cfg.short,long:s.cfg.long,bots:s.players.some(p=>p.bot!=null&&!p.spec),num:s.num,name:s.cfg.title,mode:s.cfg.mode,count:s.players.length,capacity:s.cfg.capacity,time:s.cfg.time,rounds:s.cfg.rounds,locked:!!secret}
  if(s.phase==='waiting'||e.type==='GameStart')net.announce()
  update(e)
 }
@@ -691,6 +713,9 @@ async function moderate(actor,packet){
  if(!cmd||game!==match||!s.players.includes(actor))return
  const player=s.players.find(p=>p.id===cmd.target)
  switch(cmd.action){
+  case 'mission':
+   if(cmd.target&&typeof cmd.target==='object')match.setMission(cmd.target)
+   return
   case 'identify':
    actor.gm=true
    break
@@ -1036,6 +1061,10 @@ requestAnimationFrame(animate)
 const loading=$('#loading')
 $('#skip').onclick=()=>loading.hidden=true
 syncProfile()
+addEventListener('online',syncProfile)
+addEventListener('pagehide',syncProfile)
+addEventListener('pageshow',e=>{if(e.persisted)syncProfile()})
+setInterval(syncProfile,60000)
 if(loginError)status(loginError)
 announcements.startAnnouncements(icon)
 if(location.hash==='#ranking')ranking(ui,me)
