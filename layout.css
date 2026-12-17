@@ -321,7 +321,6 @@ dialog:has(#botSettings){width:min(390px,94%)}
 #badges #chain{background-image:url(righthand.png);right:auto;left:calc(100% + 50px)}
 #badges strong{position:absolute;left:0;top:55%;width:100%;text-shadow:0 1px 5px #141414;text-align:center;font:700 30px/1.1 Source,Arial}
 .double #badges #mission{background:transparent url(g-mission.png) center/contain no-repeat}
-.double #mission strong{color:#402309;text-shadow:0 1px 2px #fff9}
 .double #mission strong.wideMission{top:45%;left:2%}
 #mission strong.wideMission{font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-inline:7px}
 @media(max-width:780px){#mission strong.wideMission{font-size:10px;padding-inline:1px}}
