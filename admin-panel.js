@@ -1,5 +1,6 @@
 import {lex,norm} from './dictionary.js'
 import {esc} from './effects.js'
+import {announcementEditor} from './announcements.js'
 import {unlocked,unlock,lock,entries,editWords,importWords,snapshot} from './admin.js'
 
 const $=sel=>document.querySelector('#admin '+sel)
@@ -26,12 +27,14 @@ export function panel({popup,icon,room,self,authChanged,issue},section='words'){
   }
   return
  }
- if(!s)section='words'
- show('<div class="adminNav">'+action('words','Words')+(s?action('room','Room & players'):'')+tool('signOut',icon('Lock'),'Lock admin')+'</div><div id="adminBody"></div>')
+ if(!s&&section==='room')section='words'
+ show('<div class="adminNav">'+action('words','Words')+action('announcements','Announcements')+(s?action('room','Room & players'):'')+tool('signOut',icon('Lock'),'Lock admin')+'</div><div id="adminBody"></div>')
  $('[data-tool="'+section+'"]').setAttribute('aria-pressed','true')
  $('[data-tool="signOut"]').onclick=()=>{lock();authChanged();document.querySelector('dialog').close()}
  $('[data-tool="words"]').onclick=()=>open('words')
+ $('[data-tool="announcements"]').onclick=()=>open('announcements')
  if(s)$('[data-tool="room"]').onclick=()=>open('room')
+ if(section==='announcements')return announcementEditor($('#adminBody'))
  if(section==='room'){
   renderRoom(s,self,issue,icon)
   return

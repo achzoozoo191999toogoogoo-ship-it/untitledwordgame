@@ -5,9 +5,10 @@ import {quick,refreshQuick,dictionary,wordbook} from './menus.js'
 import {ranking,syncRank} from './ranking.js'
 import * as admin from './admin.js'
 import {panel,renderRoom} from './admin-panel.js'
-import {profileArt,disc} from './art.js'
+import * as announcements from './announcements.js'
+import {profileArt,disc,editPicture,myPicture,pictureOK,portrait} from './art.js'
 import {lex,load,norm,range,random} from './dictionary.js'
-import {Match,modes,order,levels,turns,wordReveals,roundLeft,chain,personal,boards,times,defaults,colors} from './game.js'
+import {Match,valid,modes,order,levels,turns,wordReveals,roundLeft,chain,personal,boards,times,defaults,colors} from './game.js'
 import {net,selfID as id,people,rooms} from './network.js'
 import {reset,frame,reveal,fail,esc} from './effects.js'
 import {cue,isMuted,toggle,syncMusic,stopAll,introDurations} from './audio.js'
@@ -52,10 +53,13 @@ function headers(){
   status()
   return
  }
+ const room=s?.phase==='waiting',owner=room&&own()
+ const actions=!s?btn('create','Create room','createTab')+btn('quick','Quick join','quickTab')+btn('book','Wordbook','bookTab')+btn('dict','Dictionary','dictTab')+btn('replays','Replay','historyTab')+btn('rank','Ranking','rankTab','Trophy'):
+  (room?btn('watch',local()?.spec?'Join game':'Spectate','codeTab'):'')+(owner?btn('settings','Room settings','quickTab'):'')+
+  btn('dict','Dictionary','dictTab')+(owner?btn('invite','Invite','inviteTab')+btn('add','Add bot','botTab')+btn('start','Start game','startTab'):
+  room&&!local()?.spec?btn('ready',local()?.ready?'Not ready':'Ready','startTab'):'')+btn('leave','Leave','leaveTab')
  $('#actions').innerHTML=btn('info','','navicon','CircleHelp','Game info')+btn('prefs','','navicon','Wrench','Preferences')+btn('online','','navicon friends','UsersRound','Players')+btn('audio','','navicon mute',isMuted()?'VolumeX':'Volume2',isMuted()?'Enable sound':'Mute sound')+
- (!s?btn('create','Create room','createTab')+btn('quick','Quick join','quickTab')+btn('book','Wordbook','bookTab'):'')+btn('dict','Dictionary','dictTab')+
- (!s?btn('replays','Replay','historyTab')+btn('rank','Ranking','rankTab','Trophy'):(s.phase==='waiting'?btn('watch',local()?.spec?'Join game':'Spectate','codeTab'):'')+btn('leave','Leave','leaveTab'))+
- (admin.unlocked()?btn('admin','Admin','adminTab','KeyRound'):'')
+ actions+(admin.unlocked()?btn('admin','Admin','adminTab','KeyRound'):'')
  status()
 }
 const readStats=()=>JSON.parse(localStorage.uwgGames||'[]')
@@ -63,7 +67,8 @@ function info(){
  popup('Untitled Word Game','<p>'+lex.keys.length.toLocaleString('en-US')+' words · 23 game modes</p><p>Open English WordNet 2026 Plus + UWG</p><p><a href="credits.txt" target="_blank">Credits and licenses</a></p>')
 }
 function prefs(){
- popup('Preferences','<div class="pref">'+(s?'':btn('profile','Player name','','Pencil'))+btn('soundPref',isMuted()?'Enable sound':'Mute sound','','Volume2')+btn('motion',localStorage.uwgCalm==='1'?'Enable screen shake':'Disable screen shake')+btn('admin','Admin access','','KeyRound')+'</div>')
+ popup('Preferences','<div class="pref">'+(s?'':btn('profile','Player name','','Pencil')+btn('picture','Profile picture','','UserRound'))+btn('soundPref',isMuted()?'Enable sound':'Mute sound','','Volume2')+btn('motion',localStorage.uwgCalm==='1'?'Enable screen shake':'Disable screen shake')+
+ (announcements.isHidden()?btn('showAnnouncement','Show announcement'):'')+btn('admin','Admin access','','KeyRound')+'</div>')
 }
 function online(){
  popup('Players',(s?s.players:[me,...people.values()]).map(p=>'<div class="row">'+lvl(p)+'<strong>'+esc(p.name)+'</strong>'+p.xp+' XP</div>').join(''))
@@ -82,10 +87,31 @@ function messages(){
  const chat=s?.chat||lobbyChat,hash=(s?'r':'l')+chat.length+(chat.at(-1)?.text||'')
  if(hash===lastLog)return
  lastLog=hash
- $('#log').innerHTML=chat.map(x=>'<div><b>'+esc(x.name)+'</b><span>'+esc(x.text)+'</span><time>'+(x.at?new Date(x.at).toLocaleTimeString('en-US'):'')+'</time></div>').join('')
+ $('#log').innerHTML=chat.map(x=>'<div'+(x.system?' class="system"':'')+'><b>'+esc(x.name)+'</b><span>'+esc(x.text)+'</span><time>'+(x.at?new Date(x.at).toLocaleTimeString('en-US'):'')+'</time></div>').join('')
  $('#log').scrollTop=$('#log').scrollHeight
 }
+let predict=localStorage.uwgPredict==='1',queued=''
+const played=new Set()
+const canPredict=()=>s&&chain.includes(s.cfg.mode)&&!['all_words','word_battle'].includes(s.cfg.mode)&&!movie&&!local()?.spec&&!local()?.lost
+function predictionEvent(e){
+ if(['GameStart','RoundStart','over','waiting','stopped'].includes(e.type)){queued='';played.clear()}
+ if(e.type==='word')played.add(e.w)
+ if(!queued||e.type!=='turn'||s.turn!==id)return
+ const word=queued
+ queued=''
+ if(!predict||!canPredict()||!valid(word,s,local(),played))return
+ // Wait for this turn's state render, not a timer or another server round trip.
+ const round=s.round,room=s.roomId
+ queueMicrotask(()=>{
+  if(s?.roomId===room&&s.round===round&&s.phase==='play'&&s.turn===id&&!s.hold)send({type:'submit',text:word,predicted:true,round,game:s.game})
+ })
+}
 function controls(){
+ const button=$('#predict')
+ button.hidden=!(canPredict()&&['start','intro','play'].includes(s.phase))
+ button.setAttribute('aria-pressed',String(predict))
+ button.title=predict?'Turn off Predict and cancel the queued word':'Queue a word for your next turn'
+ $('#prediction').textContent=queued?'Queued: '+queued:''
  if(movie){
   $('#footHead strong').innerHTML=icon('Video')+' Replay'
   messages()
@@ -95,7 +121,7 @@ function controls(){
  $('#channel').hidden=!can
  $('#channel').textContent=chatMode?'Word':'Chat'
  $('#footHead strong').innerHTML=icon('MessageCircle')+' Chat'
- input.placeholder=can&&!chatMode?'Enter a word':'Type a message'
+ input.placeholder=can&&!chatMode?predict&&!button.hidden&&s.phase==='play'&&(s.turn!==id||s.hold)?'Predict a word':'Enter a word':'Type a message'
  messages()
 }
 function lobby(){
@@ -103,9 +129,12 @@ function lobby(){
  main.className='lobby'
  main.innerHTML='<aside><div class="cap">'+icon('UsersRound')+'<span>Players [<b id="online"></b>]</span>'+btn('playerSort','Sort','','ArrowDownAZ')+'</div><div id="people"></div></aside>'+
  '<section class="rooms"><div class="cap">'+icon('List')+'<span id="roomCount">Rooms</span><div class="search">'+icon('Search')+'<input id="filter" placeholder="Find a room" aria-label="Find a room"></div>'+btn('sort','Sort','','ArrowDownAZ')+btn('refresh','Refresh','','RefreshCw')+'</div><div id="rooms"></div></section>'
- $('#profile').innerHTML='<div class="cap">'+icon('UserRound')+' My info</div><div class="profileInfo">'+profileArt+'<section><div>'+lvl(me)+' <strong>'+esc(me.name)+'</strong></div><span>'+readStats().length+' games</span><span>'+me.xp.toLocaleString('en-US')+' XP</span>'+btn('profile','Edit name')+'</section></div><div class="profileLevel">'+(admin.unlocked()?'GM':'Level '+Math.floor(me.xp/250))+'</div><div class="xp"><i style="width:'+me.xp%250/2.5+'%"></i><b>'+me.xp.toLocaleString('en-US')+' / '+(me.xp-me.xp%250+250).toLocaleString('en-US')+'</b></div>'
+ renderProfile()
  $('#filter').oninput=list
  list();controls()
+}
+function renderProfile(){
+ $('#profile').innerHTML='<div class="cap">'+icon('UserRound')+' My info</div><div class="profileInfo">'+profileArt()+'<section><div>'+lvl(me)+' <strong>'+esc(me.name)+'</strong></div><span>'+readStats().length+' games</span><span>'+me.xp.toLocaleString('en-US')+' XP</span>'+(!s?btn('profile','Edit name'):'')+'</section></div><div class="profileLevel">'+(admin.unlocked()?'GM':'Level '+Math.floor(me.xp/250))+'</div><div class="xp"><i style="width:'+me.xp%250/2.5+'%"></i><b>'+me.xp.toLocaleString('en-US')+' / '+(me.xp-me.xp%250+250).toLocaleString('en-US')+'</b></div>'
 }
 function list(){
  if(s||!$('#rooms'))return
@@ -118,8 +147,10 @@ function list(){
  if(az)items.sort((a,b)=>a.name.localeCompare(b.name))
  refreshQuick()
  $('#roomCount').textContent='Rooms ['+items.length+']'
- $('#rooms').innerHTML=items.filter(r=>norm(r.name+' '+modes[r.mode]+' '+r.num).includes(q)).map(r=>
+ const roomHTML=items.filter(r=>norm(r.name+' '+modes[r.mode]+' '+r.num).includes(q)).map(r=>
  '<button class="room'+(r.playing?' playing':'')+'" data-act="'+esc(r.key)+'" '+(r.playing||r.count>=r.capacity?'disabled':'')+'><div class="roomNum"><i style="background:'+['#64fff0','#ff797b','#ffda65','#92e16b'][r.num%4]+'"></i>'+r.num+'</div><div class="info"><strong>'+esc(r.name)+'</strong><span>'+esc(modes[r.mode])+[r.double?'Double mission':r.mission?'Mission':'',r.short?'No long words':r.long?'No short words':''].filter(Boolean).map(x=>' / '+x).join('')+'</span><small>Rounds '+r.rounds+' &nbsp; '+r.time+'s</small></div><div class="roomEnd">'+r.count+' / '+r.capacity+icon(r.locked?'Lock':'LockOpen')+'</div></button>').join('')||'<p class="emptyRooms">'+(items.length?'No matching rooms.':'No rooms yet.')+'</p>'
+ const list=$('#rooms')
+ if(list._html!==roomHTML){list.innerHTML=roomHTML;list._html=roomHTML}
 }
 function profile(){
  popup('Player name','<form id="nameForm"><input required maxlength="20" pattern="[A-Za-z0-9_ ]+" value="'+esc(me.name)+'"><button class="blue">Save</button></form>')
@@ -133,6 +164,7 @@ function profile(){
 
 const tints={1:'rgb(143,80,191)',2:'rgb(184,255,153)',3:'rgb(0,255,140)',5:'rgb(0,200,255)',10:'rgb(255,0,0)'}
 function settings(){
+ if(s&&(!own()||s.phase!=='waiting'))return
  const v=s?.cfg||defaults
  const lengths=lex.ready?Object.keys(lex.roundWords).map(Number).filter(n=>lex.roundWords[n].length):range(10).map(i=>i+1)
  popup(s?'Room settings':'Create room','<form id="config">'+
@@ -171,18 +203,58 @@ function settings(){
   if(s){s.cfg=cfg;game.emit('settings')}else host(cfg)
  }
 }
+const teams=['Solo','A','B','C','D']
+let pictures={}
+const teamLabel=p=>teams.includes(p.team)&&p.team!=='Solo'?'Team '+p.team:'Solo'
+function teamBadge(p){
+ return '<span class="teamBadge" data-team-color="'+esc(p.team||'Solo')+'">'+teamLabel(p)+'</span>'
+}
+function face(p){
+ const value=movie?movie.file.pictures?.[p.id]:pictures[p.id]
+ return portrait(value,p.name.slice(0,1)||'U')
+}
 function waiting(){
  view='waiting'
- headers();controls()
- main.className='waiting'
+ main.className='waiting roomBoard'
+ headers();controls();renderProfile()
  const c=s.cfg,count=s.players.filter(p=>!p.spec).length
- main.innerHTML='<h2>'+title()+'</h2><p>'+modes[c.mode]+' · '+c.rounds+' rounds · '+c.time+'s'+(c.mission?' · '+(c.double?'Double mission':'Mission'):'')+(c.short?' · No long words':c.long?' · No short words':'')+(c.mode==='word_battle'?' · '+esc(c.topics.join(', ')||'Random topic'):'')+'</p><div class="tools">'+
- (replay.hasReplay()?btn('saveReplay','Replay','','Download','Download replay'):'')+
- (own()?btn('add','Add bot','','Plus')+btn('invite','Invite','','UserPlus')+btn('settings','Settings','','Settings')+'<b></b>'+btn('start','Start game','blue','Play'):local().spec?'':btn('ready',local().ready?'Not ready':'Ready','green','Check'))+'</div>'+
- '<p>'+(count<2?'At least 2 players required':count+' players · '+(s.players.length-count)+' spectators')+'</p>'+
- s.players.map((p,i)=>'<div class="row">'+(p.bot!=null?icon('Bot'):lvl(p))+'<strong>'+esc(p.name)+'</strong><span>'+(p.spec?'Spectator':i===0?'Owner':p.bot!=null?own()?'':levels[p.bot]:p.ready?'Ready':'Waiting')+'</span>'+
- (own()&&p.bot!=null?'<select aria-label="Bot difficulty" data-bot="'+p.id+'">'+levels.map((l,n)=>option(n,l,p.bot)).join('')+'</select>':'')+
- (own()&&i?btn('remove:'+p.id,'','plain','X','Remove player'):'')+'</div>').join('')
+ const details=[modes[c.mode],c.double?'Double mission':c.mission?'Mission':'',c.short?'No long words':c.long?'No short words':'',c.mode==='word_battle'?c.topics.join(', ')||'Random topic':''].filter(Boolean).join(' / ')
+ $('#status').innerHTML='<span>'+title()+'</span><b>Untitled Word Game</b><span title="'+esc(details)+'">'+esc(details)+' &nbsp; '+count+'/'+c.capacity+' &nbsp; Rounds '+c.rounds+' &nbsp; '+c.time+'s</span>'
+ main.innerHTML='<div class="teams" aria-label="Team">'+teams.map(t=>'<button type="button" data-act="team:'+t+'" data-team-color="'+t+'" aria-pressed="'+((local().team||'Solo')===t)+'" '+(local().spec?'disabled':'')+'>'+t+'</button>').join('')+'</div>'+
+ '<div class="seats">'+s.players.map((p,i)=>{
+  const bot=p.bot!=null,other=own()&&i!==0
+  const state=p.spec?'Spectator':!i?'Owner':bot?levels[p.bot]:p.ready?'Ready':'Waiting'
+  const team=other&&bot?'<select aria-label="Bot team" data-team="'+esc(p.id)+'">'+teams.map(t=>option(t,t,p.team||'Solo')).join('')+'</select>':teamBadge(p)
+  return '<div class="row seat"><div class="seatPhoto">'+face(p)+'</div><div class="seatTools"><b class="'+(!i?'owner':'')+'">'+state+'</b>'+
+   (p.spec&&!bot?'':team)+(other&&bot?'<select aria-label="Bot difficulty" data-bot="'+esc(p.id)+'">'+levels.map((l,n)=>option(n,l,p.bot)).join('')+'</select>':'')+
+   (other&&!bot?btn('transfer:'+p.id,'Make owner'):'')+(other?btn('remove:'+p.id,'','plain','X','Remove player'):'')+
+   '</div><div class="seatName">'+(bot?icon('Bot'):lvl(p))+'<strong>'+esc(p.name)+'</strong></div></div>'
+ }).join('')+(replay.hasReplay()?btn('saveReplay','Replay','','Download','Download replay'):'')+'</div>'
+}
+function renderPlayers(m){
+ const list=$('#players'),players=s.players.filter(p=>!p.spec)
+ const activeChanged=list.dataset.turn!==s.turn
+ const key=players.map(p=>p.id).join(',')
+ if(list.dataset.members!==key){
+  list.dataset.members=key
+  list.innerHTML=players.map(p=>'<div data-id="'+esc(p.id)+'" class="player" '+(movie||local()?.spec?'data-act="view:'+esc(p.id)+'"':'')+'>'+
+   '<div class="playerPhoto">'+face(p)+(teamLabel(p)!=='Solo'?teamBadge(p):'')+'<span class="stat"></span></div>'+
+   '<div class="seatName">'+(m==='panel_flip'?'<i style="background:'+esc(p.color)+'"></i>':'')+lvl(p)+'<strong title="'+esc(p.name)+'">'+esc(p.name)+'</strong></div><b></b></div>').join('')
+ }
+ list.dataset.turn=s.turn
+ players.forEach((q,i)=>{
+  const card=list.children[i],score=card.querySelector('b')
+  card.classList.toggle('lost',!!q.lost)
+  card.classList.toggle('active',!q.lost&&s.turn===q.id)
+  card.querySelector('.stat').textContent=m==='typing_battle'&&q.wpm?q.wpm+' WPM':m==='word_rain'?q.hp+' HP':m==='calculation_relay'?q.done+' correct':m==='panel_flip'?(q.tiles||0)+' tiles':''
+  score.textContent=String(q.points).padStart(5,'0')
+  score.title=q.points+' XP'
+  score.style.fontSize=score.textContent.length>5?Math.max(14,Math.floor(163/score.textContent.length))+'px':''
+  if(activeChanged&&s.turn===q.id){
+   if(card.offsetLeft<list.scrollLeft)list.scrollLeft=card.offsetLeft
+   else if(card.offsetLeft+card.offsetWidth>list.scrollLeft+list.clientWidth)list.scrollLeft=card.offsetLeft+card.offsetWidth-list.clientWidth
+  }
+ })
 }
 
 
@@ -222,7 +294,7 @@ function stage(){
  $('#turnbar').hidden=!turns.includes(m)
  if(special)updateBoard(m,p)
  renderHistory(m,p,board)
- $('#players').innerHTML=s.players.filter(x=>!x.spec).map(q=>'<div data-id="'+esc(q.id)+'" class="player '+(q.lost?'lost':s.turn===q.id?'active':'')+'" '+(movie||local()?.spec?'data-act="view:'+esc(q.id)+'"':'')+'>'+(m==='panel_flip'?'<i style="background:'+esc(q.color)+'"></i>':'')+lvl(q)+'<strong>'+esc(q.name)+'</strong><span>'+(m==='typing_battle'&&q.wpm?q.wpm+' WPM':m==='word_rain'?q.hp+' HP':m==='calculation_relay'?q.done+' correct':m==='panel_flip'?(q.tiles||0)+' tiles':'')+'</span><b>'+q.points+' XP</b></div>').join('')
+ renderPlayers(m)
 }
 let historyTimer
 function renderHistory(m,p,board){
@@ -325,7 +397,18 @@ function paintAll(){
 function results(){
  view='results';headers();controls()
  main.className='waiting'
- main.innerHTML='<h2>'+icon('Trophy')+' Game results</h2>'+s.players.filter(p=>!p.spec).sort((a,b)=>b.points-a.points).map((p,i)=>'<div class="row"><b>#'+(i+1)+'</b>'+lvl(p)+'<strong>'+esc(p.name)+'</strong>+'+p.points+' XP</div>').join('')
+ const players=s.players.filter(p=>!p.spec).sort((a,b)=>b.points-a.points)
+ let totals=''
+ if(players.some(p=>teamLabel(p)!=='Solo')){
+  const groups=new Map()
+  for(const p of players){
+   const group=teamLabel(p)==='Solo'?p.id:teamLabel(p)
+   if(!groups.has(group))groups.set(group,{name:group===p.id?p.name:group,points:0})
+   groups.get(group).points+=p.points
+  }
+  totals='<h3>Standings</h3>'+[...groups.values()].sort((a,b)=>b.points-a.points).map((g,i)=>'<div class="row"><b>#'+(i+1)+'</b><strong>'+esc(g.name)+'</strong>'+g.points+' points</div>').join('')+'<h3>Player XP</h3>'
+ }
+ main.innerHTML='<h2>'+icon('Trophy')+' Game results</h2>'+totals+players.map((p,i)=>'<div class="row"><b>#'+(i+1)+'</b>'+lvl(p)+'<strong>'+esc(p.name)+'</strong>+'+p.points+' XP</div>').join('')
  if(movie)return
  if(replay.hasReplay())main.insertAdjacentHTML('afterbegin','<div class="resultTools">'+btn('saveReplay','Download replay','blue','Download')+'</div>')
  if(localStorage.uwgLastGame!==s.game&&!local()?.spec){
@@ -426,7 +509,8 @@ function animate(now){
 function update(e={},at){
  if(!s||!local())return
  if(!movie){
-  replay.record(s,e,clock(),id)
+  predictionEvent(e)
+  replay.record(s,e,clock(),id,pictures)
   renderRoom(s,id,issue,icon)
  }
  if(e.type==='stopped'){reset();stopAll();clearTimeout(historyTimer)}
@@ -476,13 +560,17 @@ function broadcast(e){
 }
 function host(cfg){
  if(s)return
+ pictures={[id]:myPicture()}
  game=new Match(cfg,[{...me,gm:admin.unlocked()}],broadcast)
  s=game.s;s.roomId=crypto.randomUUID();s.num=nextRoomNumber();offset=0
  notice(me.name+' opened the room.')
  net.open(null);game.emit('settings')
 }
+function sharePictures(){
+ for(const p of s.players)if(p.id!==id&&p.bot==null)net.send(p.id,{type:'pictures',pictures})
+}
 function notice(text){
- s.chat.push({name:'Notice',text,at:Date.now()})
+ s.chat.push({name:'Notice',system:true,text,at:Date.now()})
  if(s.chat.length>50)s.chat.shift()
 }
 function send(data){if(game)receive(id,data);else if(net.host)net.send(net.host,data)}
@@ -491,6 +579,8 @@ function remove(who){
  const idx=s.players.findIndex(p=>p.id===who)
  if(idx<1)return
  const [p]=s.players.splice(idx,1)
+ delete pictures[who]
+ tickets.delete(who)
  notice(p.name+' left the room.')
  if(p.bot==null)net.send(who,{type:'exit'})
  if(s.phase==='play'&&(s.artist===who||s.players.filter(x=>!x.spec).length<2))game.finish(Date.now())
@@ -547,6 +637,55 @@ async function moderate(actor,packet){
  }
  game.emit('settings')
 }
+let pendingOwner,transferTimer
+const tickets=new Map()
+function transfer(who){
+ const p=s?.players.find(q=>q.id===who&&q.bot==null)
+ if(!game||s.phase!=='waiting'||!p||who===id||pendingOwner||tickets.size)return
+ if(!confirm('Make '+p.name+' the owner of this room?'))return
+ pendingOwner=who
+ status('Transferring ownership...')
+ net.send(who,{type:'prepareOwner',online:net.online})
+ transferTimer=setTimeout(()=>{pendingOwner=null;status('Could not reach the new owner.')},14000)
+}
+async function prepareOwner(host,online){
+ const room=s
+ try{
+  if(online)await net.listen()
+  if(s?.roomId===room.roomId&&net.host===host)net.send(host,{type:'ownerReady'})
+ }catch{net.send(host,{type:'ownerFailed'})}
+}
+// Every previous member gets a one-use ticket. Only the new owner receives the password.
+function changeOwner(target){
+ clearTimeout(transferTimer);pendingOwner=null
+ const rest=s.players.filter(p=>p!==target)
+ const passes=rest.filter(p=>p.bot==null).map(p=>[p.id,crypto.randomUUID()])
+ const state={...s,players:[target,...rest]}
+ net.send(target.id,{type:'promote',state,secret,pictures,passes})
+ for(const [who,ticket] of passes)if(who!==id)net.send(who,{type:'move',owner:target.id,ticket})
+ followOwner(target.id,passes.find(([who])=>who===id)[1])
+}
+function followOwner(owner,ticket){
+ game=null;secret='';modal.close()
+ net.move(owner,ticket).catch(()=>{if(net.host===owner){leave();status('Could not reconnect to the new owner.')}})
+ waiting()
+}
+function becomeOwner(d){
+ if(d.state?.roomId!==s.roomId||d.state.players[0]?.id!==id)return
+ s=d.state;secret=d.secret;pictures=d.pictures
+ game=new Match(s.cfg,s.players,broadcast)
+ game.s=s;offset=0
+ botNo=Math.max(0,...s.players.filter(p=>p.bot!=null).map(p=>Number(p.id.slice(3))||0))
+ local().ready=false
+ tickets.clear()
+ for(const [who,ticket] of d.passes)tickets.set(who,ticket)
+ const match=game
+ setTimeout(()=>{
+  if(game===match)for(const who of [...tickets.keys()])remove(who)
+ },16000)
+ notice(me.name+' is now the room owner.')
+ modal.close();net.open(null);game.emit('settings')
+}
 function receive(from,d){
  if(movie)return
  if(d.type==='lobby'){
@@ -559,6 +698,16 @@ function receive(from,d){
  }
  if(!game){
   if(from!==net.host)return
+  if(s?.phase==='waiting'){
+   if(d.type==='prepareOwner')return prepareOwner(from,d.online)
+   if(d.type==='promote')return becomeOwner(d)
+   if(d.type==='move')return followOwner(d.owner,d.ticket)
+  }
+  if(d.type==='pictures'){
+   pictures=Object.fromEntries(Object.entries(d.pictures||{}).slice(0,10).filter(([,v])=>pictureOK(v)))
+   if(s?.phase==='waiting')waiting()
+   return
+  }
   if(d.type==='words')return admin.acceptWords(d.packet)
   if(d.type==='exit'){leave();status('Room closed.');return}
   if(d.type==='deny'){leave();status(d.reason);return}
@@ -578,18 +727,35 @@ function receive(from,d){
   return
  }
  const p=s.players.find(p=>p.id===from)
+ if(d.type==='join'&&p&&tickets.has(from)&&tickets.get(from)===d.ticket){
+  tickets.delete(from)
+  return game.emit('settings')
+ }
+ if(tickets.has(from))return
+ if(s.phase==='waiting'&&pendingOwner===from&&p){
+  if(d.type==='ownerReady')return changeOwner(p)
+  if(d.type==='ownerFailed'){clearTimeout(transferTimer);pendingOwner=null;return status('Could not transfer ownership.')}
+ }
  if(d.type==='join'&&!p){
   if(s.phase!=='waiting'||secret!==d.password||s.players.length>=s.cfg.capacity){
    net.send(from,{type:'deny',reason:secret!==d.password?'Incorrect password.':'Room unavailable.'});return
   }
   if(typeof d.user?.name!=='string')return
+  if(pictureOK(d.picture))pictures[from]=d.picture
   s.players.push({id:from,name:d.user.name.slice(0,20),xp:Math.max(0,Math.min(1e12,Number(d.user.xp)||0))})
+  sharePictures()
   notice(s.players.at(-1).name+' joined the room.')
   offerWords(from)
   game.emit('settings')
   return
  }
  if(!p||p.bot!=null)return
+ if(d.type==='picture'&&s.phase==='waiting'&&(!d.picture||pictureOK(d.picture))){
+  pictures[from]=d.picture||'';sharePictures();return waiting()
+ }
+ if(d.type==='team'&&s.phase==='waiting'&&teams.includes(d.team)&&!p.spec){
+  p.team=d.team;p.ready=false;return game.emit('settings')
+ }
  if(d.type==='words')return admin.acceptWords(d.packet)
  if(d.type==='admin')return moderate(p,d.packet)
  if(d.type==='lockAdmin'){p.gm=false;game.emit('settings');return}
@@ -604,6 +770,11 @@ function receive(from,d){
   replay.recordStroke(l,clock())
   for(const player of s.players)if(player.id!==id&&player.bot==null)net.send(player.id,{type:'line',line:l})
   paintAll();return
+ }
+ if(d.type==='submit'&&d.predicted){
+  if(d.round!==s.round||d.game!==s.game||s.turn!==from||!chain.includes(s.cfg.mode)||typeof d.text!=='string'||d.text.length>1500)return
+  if(!valid(norm(d.text),s,p,game.used))return
+  return game.submit(from,d.text)
  }
  if(from!==id){
   let now=Date.now()
@@ -626,7 +797,7 @@ async function join(k,lock=''){
   if(room[1].locked&&!lock)return code(roomNumber(room[1].num))
  }
  status('Joining room…')
- try{await net.join(k,lock)}catch(e){net.close();status(e.message)}
+ try{await net.join(k,lock,myPicture())}catch(e){net.close();status(e.message)}
 }
 function code(key=''){
  popup('Join by code','<form id="join"><label>Room code<input required value="'+esc(key)+'" placeholder="Room code or invite link"></label><label>Password<input type="password" placeholder="Optional"></label><button class="blue">Join room</button></form>')
@@ -649,6 +820,8 @@ function leave(){
   for(const p of s.players)if(p.bot==null&&p.id!==id)net.send(p.id,{type:'exit'})
  }else if(s)send({type:'leave'})
  game=s=null;watch=null;offset=0;secret='';chatMode=false;input.value=''
+ pictures={};queued='';played.clear()
+ tickets.clear();clearTimeout(transferTimer);pendingOwner=null
  stopAll();clearTimeout(historyTimer);net.close();reset();modal.close();lobby()
 }
 function addBot(bot=0){
@@ -660,9 +833,16 @@ function addBot(bot=0){
  game.emit('settings')
 }
 const actions={
+ transfer,
+ team:team=>send({type:'team',team}),
+ picture:()=>editPicture(ui,()=>{
+  if(s?.phase==='waiting')send({type:'picture',picture:myPicture()})
+  if(!s||s.phase==='waiting')renderProfile()
+ }),
  replays:()=>replay.library(ui,playReplay),saveReplay:()=>replay.download(movie?.file),
  info,prefs,online,rank:()=>ranking(ui,me),history:historyView,quick:()=>quick(ui),book:()=>wordbook(ui),
  admin:()=>panel({popup,icon,room:()=>s,self:id,authChanged,issue},s&&admin.unlocked()?'room':'words'),
+ showAnnouncement:()=>{announcements.restore();modal.close()},
  motion:()=>{localStorage.uwgCalm=localStorage.uwgCalm==='1'?'0':'1';prefs()},
  soundPref:()=>{toggle();headers();prefs()},
  sort:()=>{az=!az;list()},playerSort:()=>{playerSort=!playerSort;list()},
@@ -670,6 +850,8 @@ const actions={
  profile,create:settings,settings,dict:()=>dictionary(ui),invite,leave,code:()=>code(),close:()=>modal.close(),
  audio:()=>{toggle();headers()},add:()=>addBot(),
  start:()=>{
+  if(!game||s.phase!=='waiting')return
+  if(pendingOwner||tickets.size)return status('Waiting for the ownership transfer.')
   if(!lex.ready)return status('Still indexing the dictionary.')
   if(s.players.some(p=>p.id!==id&&!p.spec&&p.bot==null&&!p.ready))return status('Waiting for players to ready up.')
   if(!lex.roundWords[s.cfg.rounds]?.length)return status('Choose a round count with available words.')
@@ -698,11 +880,22 @@ document.addEventListener('click',e=>{
  if(Object.hasOwn(actions,key))actions[key](arg)
 })
 main.onchange=e=>{
+ if(e.target.dataset.team&&game&&s.phase==='waiting'&&teams.includes(e.target.value)){
+  const bot=s.players.find(p=>p.id===e.target.dataset.team&&p.bot!=null)
+  if(bot){bot.team=e.target.value;game.emit('settings')}
+  return
+ }
  if(!e.target.dataset.bot||!game||s.phase!=='waiting')return
  const p=s.players.find(x=>x.id===e.target.dataset.bot)
  p.bot=Number(e.target.value);p.spec=p.bot===7;game.emit('settings')
 }
 $('#channel').onclick=()=>{chatMode=!chatMode;controls();input.focus()}
+$('#predict').onclick=()=>{
+ predict=!predict
+ localStorage.uwgPredict=predict?'1':'0'
+ if(!predict)queued=''
+ controls();input.focus()
+}
 $('#send').textContent='Send'
 $('#entry').onsubmit=e=>{
  if(movie){e.preventDefault();return}
@@ -719,7 +912,12 @@ $('#entry').onsubmit=e=>{
   if(local()?.muted)return status('You are muted in this room.')
   send({type:'chat',text})
  }
- else if(s.phase==='play')send({type:'submit',text,clue})
+ else if(s.phase==='play'){
+  if(predict&&canPredict()&&(s.turn!==id||s.hold)){
+   queued=norm(text)
+   controls()
+  }else send({type:'submit',text,clue})
+ }
 }
 net.start(()=>({...me,hostedRoom:game?.s.num}),receive,()=>{
  if(!s){list();if(!errorTimer)status()}
@@ -735,12 +933,12 @@ requestAnimationFrame(animate)
 const loading=$('#loading')
 $('#skip').onclick=()=>loading.hidden=true
 syncRank(me)
+announcements.startAnnouncements(icon)
 if(location.hash==='#ranking')ranking(ui,me)
 const roomLink=new URLSearchParams(location.hash.slice(1)).get('room')
 if(roomLink){history.replaceState(null,'',location.pathname);code(roomLink)}
 load(msg=>loading.firstChild.textContent=msg).then(async()=>{
  await admin.startWords(()=>{
-  $('#wordcount').textContent=lex.keys.length.toLocaleString('en-US')+' words'
   if(game){
    for(const p of s.players)if(p.id!==id&&p.bot==null)offerWords(p.id)
   }else if(net.host)offerWords(net.host)

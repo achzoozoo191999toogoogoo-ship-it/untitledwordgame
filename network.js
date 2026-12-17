@@ -1,7 +1,7 @@
 const uid=()=>crypto.randomUUID().slice(0,8)
 const prefix='uwg26-'
 const peers=new Map()
-let peer,client,timer,roomKey,roomPublic=false
+let peer,client,timer,roomKey,listener,roomPublic=false
 export const selfID=uid()
 export const channel=new BroadcastChannel('uwg-lobby-1')
 export const people=new Map(),rooms=new Map()
@@ -44,6 +44,7 @@ export const net={
   if(this.host===id||roomPublic)this.closed(id)
  },
  open(listing){
+  this.host=null;client=null
   roomKey=selfID;roomPublic=true
   this.listing=listing;this.announce()
  },
@@ -58,18 +59,24 @@ export const net={
  },
  async invite(){
   if(!roomPublic)throw Error('Room closed')
-  if(!peer?.open){
-   await this.setup(roomKey)
+  await this.listen()
+  return location.href.split('#')[0]+'#room='+roomKey
+ },
+ get online(){return !!peer?.open},
+ async listen(){
+  if(!peer?.open)await this.setup(selfID)
+  if(listener!==peer){
+   listener=peer
    peer.on('connection',c=>{
     const id=c.peer.slice(prefix.length)
-    if(!c.peer.startsWith(prefix)||!/^[a-f0-9]{8}$/.test(id)||id===selfID||peers.size>=12||peers.has(id)){c.close();return}
+    if(!roomPublic||!c.peer.startsWith(prefix)||!/^[a-f0-9]{8}$/.test(id)||id===selfID||peers.size>=12||peers.has(id)){c.close();return}
     peers.set(id,c)
-    c.on('data',d=>{if(d&&typeof d==='object')this.receive(id,d)})
-    c.on('close',()=>this.disconnect(id))
-    c.on('error',()=>this.disconnect(id))
+    c.on('data',d=>{if(peers.get(id)===c&&d&&typeof d==='object')this.receive(id,d)})
+    const drop=()=>{if(peers.get(id)===c)this.disconnect(id)}
+    c.on('close',drop)
+    c.on('error',drop)
    })
   }
-  return location.href.split('#')[0]+'#room='+roomKey
  },
  setup(id){
   if(!window.Peer)return Promise.reject(Error('Online invites unavailable'))
@@ -81,28 +88,36 @@ export const net={
    peer.on('error',err=>{clearTimeout(timeout);reject(Error('Connection failed: '+err.type))})
   })
  },
- async join(id,password){
+ async move(id,ticket){
+  roomPublic=false
+  this.listing=null;this.local.clear();peers.clear()
+  const previous=client
+  client=null;previous?.close()
+  this.announce()
+  return this.join(id,null,null,ticket)
+ },
+ async join(id,password,picture,ticket){
   if(!/^[a-f0-9]{8}$/.test(id)||id===selfID)throw Error('Invalid room code')
   this.host=id
   if(!people.has(id)){
-   await this.setup(selfID)
+   if(!peer?.open)await this.setup(selfID)
    await new Promise((resolve,reject)=>{
     const c=client=peer.connect(prefix+id,{reliable:true})
     timer=setTimeout(()=>reject(Error('Could not reach the room owner')),12000)
     c.on('open',()=>{clearTimeout(timer);resolve()})
-    c.on('data',d=>{if(d&&typeof d==='object')this.receive(id,d)})
+    c.on('data',d=>{if(client===c&&d&&typeof d==='object')this.receive(id,d)})
     c.on('error',()=>reject(Error('Connection failed')))
     c.on('close',()=>{if(client===c)this.disconnect(id)})
    })
   }
-  this.send(id,{type:'join',user:this.getMe(),password})
+  this.send(id,{type:'join',user:this.getMe(),password,picture,ticket})
  },
  close(){
   roomPublic=false
   clearTimeout(timer)
   this.listing=null;this.host=null;client=null
   peers.clear();this.local.clear()
-  peer?.destroy();peer=null
+  peer?.destroy();peer=listener=null
   this.announce()
  }
 }

@@ -37,6 +37,9 @@ async function verify(packet,limit){
 export function command(room,actor,action,target){
  return sign({kind:'room',room,actor,action,target,seq:++sequence})
 }
+export function signAnnouncement(message,version){
+ return sign({kind:'uwg-announcement-v1',message,version})
+}
 const received=new WeakMap()
 export async function checkCommand(packet,room,player){
  const cmd=await verify(packet,1024)

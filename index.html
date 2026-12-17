@@ -13,16 +13,16 @@
 </head>
 <body>
 <div id="brand"><h1><span>Untitled</span> Word Game</h1><strong id="account"></strong></div>
-<div id="ribbon">UWG &nbsp;·&nbsp; <b>Open English WordNet 2026 Plus</b> &nbsp;·&nbsp; <span id="wordcount">English dictionary</span></div>
+<button id="ribbon" type="button" title="Hide announcement for this tab" hidden><span aria-live="polite"></span></button>
 <div id="shell">
 <header><nav id="actions"></nav></header>
 <div id="status" role="status"></div>
 <main></main>
 <div id="profile"></div>
 <footer>
-<div id="footHead"><strong>Chat</strong><a href="credits.txt" target="_blank" rel="noopener">Credits</a></div>
+<div id="footHead"><strong>Chat</strong><span id="prediction" role="status"></span><a href="credits.txt" target="_blank" rel="noopener">Credits</a></div>
 <div id="log" role="log"></div>
-<form id="entry"><input id="input" aria-label="Chat or play a word" placeholder="Type a message" maxlength="1500" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="none"><button type="button" id="channel" hidden>Chat</button><button class="blue" id="send" title="Send" aria-label="Send"></button></form>
+<form id="entry"><input id="input" aria-label="Chat or play a word" placeholder="Type a message" maxlength="1500" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="none"><button type="button" id="channel" hidden>Chat</button><button type="button" id="predict" aria-pressed="false" hidden>Predict</button><button class="blue" id="send" title="Send" aria-label="Send"></button></form>
 </footer>
 </div>
 <dialog></dialog>

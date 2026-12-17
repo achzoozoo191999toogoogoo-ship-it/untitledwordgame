@@ -4,7 +4,7 @@ import {esc} from './effects.js'
 
 const format='UWG-Replay/1'
 const stateKeys='phase round mission turn artist topic prompt req letter example letters chain end pauseUntil turnRemaining turnBegan turnLen turnLeft deadline hold'.split(' ')
-const playerKeys='id name bot spec gm xp color points lost wpm done tiles hp req problem'.split(' ')
+const playerKeys='id name bot spec gm xp color points lost wpm done tiles hp req problem team'.split(' ')
 const eventKeys='type id w t no score left sec'.split(' ')
 const cfgKeys='title mode time rounds double capacity'.split(' ')
 const select=(obj,keys)=>Object.fromEntries(keys.filter(k=>obj[k]!=null).map(k=>[k,obj[k]]))
@@ -12,9 +12,9 @@ let tape,previous,latest
 const restored=localData('latestReplay').then(file=>{if(!latest&&file?.format===format)latest=file}).catch(()=>{})
 
 export function discard(){tape=null;previous=null}
-export function record(s,e,time,viewer){
+export function record(s,e,time,viewer,pictures={}){
  if(e.type==='GameStart'){
-  tape={format,start:time,viewer,cfg:select(s.cfg,cfgKeys),header:s.header,events:[]}
+  tape={format,start:time,viewer,pictures:{...pictures},cfg:select(s.cfg,cfgKeys),header:s.header,events:[]}
   previous=new Map()
  }
  if(!tape||e.type==='chat')return
@@ -97,6 +97,7 @@ export function validate(file){
    if(k==='players'){
     check(Array.isArray(v)&&v.length&&v.length<=10)
     for(const p of v){
+     check(p.team==null||['Solo','A','B','C','D'].includes(p.team))
      check(text(p.id,60)&&/^[a-z0-9-]+$/i.test(p.id)&&text(p.name,30)&&color(p.color))
      check(number(p.xp)&&number(p.points)&&number(p.wpm)&&number(p.done))
      for(const x of [p.hp,p.tiles,p.bot])check(x==null||number(x))
@@ -151,7 +152,7 @@ export function timeline(file){
     if(e.type==='word'||e.type==='Fail'||e.type==='RoundStart'||e.type==='Timeout'){
      const who=s.players.find(p=>p.id===e.id)
      const text=e.type==='word'?e.w+' (+'+e.score+' XP)':e.type==='Fail'?'Invalid: '+e.w:e.type==='Timeout'?'Time out':'Round '+s.round
-     s.chat.push({at:file.start+at,name:who?.name||'Replay',text})
+     s.chat.push({at:file.start+at,name:who?.name||'Replay',text,system:e.type!=='word'})
      if(s.chat.length>50)s.chat.shift()
     }
     if(e.type==='word'||e.type==='Fail')player.effect={at,e}

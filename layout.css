@@ -1,17 +1,18 @@
-body{--brand:58px;--ribbon:25px;background:#212121;color:#161616;min-height:100dvh;font:16px Source,Arial,sans-serif}
+body{--brand:58px;--ribbon:0px;background:#212121;color:#161616;min-height:100dvh;font:16px Source,Arial,sans-serif}
 body:before{content:'';position:fixed;inset:0;background:url(pattern.svg) repeat;opacity:.38;pointer-events:none}
 #brand,#ribbon,#shell{position:relative}
 #brand{height:var(--brand);max-width:1480px;display:flex;align-items:center;justify-content:space-between;margin:auto;padding:0 25px;color:#fff}
 h1{font-size:26px;font-weight:700;gap:.22em}
 h1 span{color:#ffce53}
 #account{font-size:18px;max-width:40%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#ribbon{height:var(--ribbon);background:#efbb31;text-align:center;line-height:var(--ribbon);font-size:17px;font-weight:700;overflow:hidden;white-space:nowrap}
-#ribbon b{color:#0045b8}
+#ribbon{display:block;width:100%;min-height:25px;border:0;border-radius:0;background:#efbb31;padding:2px 32px;text-align:center;line-height:1.25;font-size:17px;font-weight:700;overflow-wrap:anywhere}
+#ribbon .icon{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:16px;height:16px}
 #shell{margin:5px auto 0;width:min(1262px,calc(100% - 32px));max-height:820px;height:calc(100dvh - var(--brand) - var(--ribbon) - 17px);min-height:500px;grid-template-rows:37px minmax(0,1fr) clamp(174px,27dvh,250px);grid-template-columns:minmax(0,1fr);background:transparent;box-shadow:none}
 #shell.home{grid-template-columns:clamp(200px,21%,262px) minmax(0,1fr)}
 #shell.inroom{grid-template-rows:37px 31px minmax(0,1fr) clamp(153px,21.5dvh,190px);background:linear-gradient(transparent 37px,#55a54e 37px)}
 header{grid-column:1/-1;background:transparent;padding:0;overflow-x:auto;scrollbar-width:none}
 nav{gap:0;height:100%}
+.inroom nav button{min-height:0}
 nav button{width:clamp(94px,10.4vw,125px);height:100%;padding:0;border:none;border-radius:13px 13px 0 0;font-size:17px;font-weight:600;flex-shrink:0;color:#111}
 nav .navicon{width:37.5px;background:#bbb}
 nav .navicon+.navicon{background:#ccc}
@@ -21,10 +22,9 @@ nav .icon{display:inline-block;width:17px;height:17px;stroke-width:2.6}
 .createTab{background:#8ec0f3}.quickTab{background:#b0d2f3}.codeTab{background:#b3e7b7}.dictTab{background:#73d07a}.historyTab{background:#d9ff82}.rankTab{background:#ffadd3}.leaveTab{background:#ffadad}
 nav [data-act=watch]{background:#d19dff}
 .tools button{color:#111;border-color:transparent}
-.tools [data-act=invite]{background:#9fe669}
-.tools [data-act=settings]{background:#b0d2f3}
-.tools [data-act=start]{background:#ffb576}
-.tools [data-act=ready]{background:#ffc67f}
+.inviteTab{background:#9fe669}
+.botTab{background:#fff6ab}
+.startTab{background:#ffb576}
 .home #status,.inroom #profile{display:none}
 .home #status.toast{display:flex;position:absolute;top:50%;z-index:5;left:50%;transform:translateX(-50%);background:#222;color:#fff;border:0;padding:9px 16px;border-radius:6px}
 .inroom #status{display:flex;justify-content:space-between;margin:5px 6px 2px;background:#ddd;border:none;border-radius:6px;font-size:15px;height:24px;color:#242424;padding:0 7px;white-space:nowrap;overflow:hidden}
@@ -63,23 +63,32 @@ aside,#profile{border-right:1px solid #d2d2d2}
 .profileInfo section{flex:1;min-width:0;display:flex;flex-direction:column;font-size:15px}
 .profileInfo section div{display:flex;align-items:center;gap:5px}
 #profile button{background:#98560c;color:white;min-height:23px;padding:0;width:100%;font-size:14px;margin-top:3px}
-.avatar{flex:none;display:grid;place-items:center;width:35%;max-width:84px;aspect-ratio:1;border-radius:50%;color:#603e08;font-size:40px;font-weight:700;background:#f6d668}
+#profile .avatar{display:block;flex:none;width:35%;max-width:84px;aspect-ratio:1;margin:0;border:0;border-radius:50%;background:none;overflow:hidden;font-size:40px}
+.initial{width:100%;height:100%;display:grid;place-items:center;border-radius:50%;color:#603e08;background:#f6d668;font-weight:700}
+.avatar img,.preview img,.seatPhoto img,.playerPhoto img{display:block;width:100%;height:100%;object-fit:cover}
+#pictureForm{display:grid;gap:12px}
+#pictureForm .preview{width:160px;height:160px;margin:auto;font-size:66px}
+#pictureForm .buttons{display:flex;justify-content:space-between}
+#pictureForm [role=alert]:empty{display:none}
 #profile .profileLevel{font-size:19px;justify-content:center;margin-bottom:10px}
 #profile .xp{position:relative;isolation:isolate;height:38px;background:#333;color:white;justify-content:center;font-weight:400;font-size:16px;border-radius:12px;margin:3px 5px 5px;text-shadow:1px 1px 1px #555}
 .xp i{position:absolute;left:0;background:linear-gradient(#1ba1fb,#0281d2);z-index:-1}
 .xp b{font-weight:400}
 #footHead{justify-content:space-between;padding-right:8px}
-#log{flex:1;min-height:0;padding:9px 6px;background:none;border:none}
-#log>div{display:grid;grid-template-columns:105px minmax(0,1fr) auto;gap:12px;padding:0 8px;min-height:22px;line-height:22px;background:#d4d4d4;margin-bottom:7px;font-size:15px;position:relative}
-#log>div:nth-child(even){background:#ccc}
-#log>div+div:before{content:'';position:absolute;top:-4px;width:100%;border-top:1px dashed #aaa}
-#log b{text-align:center;font-weight:600;margin:0;color:#1767ca}
+footer{background:white}
+#log{flex:1;min-height:0;padding:9px 6px;background:white;border:none}
+#log>div{display:grid;grid-template-columns:114px minmax(0,1fr) auto;gap:12px;padding:0 8px;min-height:24px;line-height:24px;border-bottom:1px dashed #bbb;font-size:16px}
+#log>div.system{background:#ddd;border-bottom:1px solid white}
+#log b{text-align:center;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;color:#111}
+#log .system b{color:#1767ca}
 #log time{color:#999;font-size:14px}
 #log>div span{min-width:0;overflow-wrap:anywhere}
 #entry{width:calc(100% - 10px);margin:4px 5px;gap:0;border:1px solid #aaa;border-radius:13px;background:white;overflow:hidden}
 #entry:focus-within{border-color:#4178ac}
 #entry input{border:none;outline:none;font-size:17px;height:39px}
-#entry button{border:none;border-left:1px solid #e0e0e0;background:#eee;border-radius:0;color:#252525;font-weight:400;min-height:39px}
+#entry button{border:none;border-left:1px solid #e0e0e0;background:white;border-radius:0;color:#252525;font-weight:400;min-height:39px;flex:none}
+#entry #predict[aria-pressed=true]{color:#053c76;background:#b8ddff;font-weight:700;box-shadow:inset 0 -3px #2182d3}
+#prediction{flex:1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;text-align:center;color:#164e87}
 #send{width:88px}
 .pref{display:grid;gap:8px}
 .adminTab{background:#95efe1}
@@ -180,12 +189,34 @@ dialog:has(#quickJoin,#dict) .modalHead .icon{display:none}
 #admin .row button{flex-shrink:0}
 #admin input,#admin textarea{width:100%}
 #admin textarea{border:1px solid #c6cdd5;border-radius:6px;padding:7px 11px;resize:vertical;font:400 16px Source,Arial,sans-serif}
-#wordEditor{display:grid;gap:9px;border-block:1px solid #ddd;padding:12px 0}
+#wordEditor,#announcementForm{display:grid;gap:9px;border-block:1px solid #ddd;padding:12px 0}
 #customList{max-height:23dvh;overflow:auto;margin-top:6px}
 #customList small{display:block;overflow:hidden;text-overflow:ellipsis}
 #adminNote{font-size:15px;color:#114467;overflow-wrap:anywhere}
 #adminNote:empty{display:none}
 .waiting{background:#eee}
+#shell:has(.roomBoard){background:linear-gradient(transparent 37px,#eee 37px)}
+.roomBoard,.inroom:has(.roomBoard) #status{grid-column:1/-1}
+.roomBoard{display:flex;padding:10px 7px;gap:10px;overflow:hidden}
+.teams{flex:none;width:50px;display:grid;grid-template-rows:repeat(5,1fr);max-height:396px;gap:5px}
+[data-team-color=Solo]{background:#d1d1d1}
+[data-team-color=A]{background:#ff5757}
+[data-team-color=B]{background:#ffbf30}
+[data-team-color=C]{background:#90c627}
+[data-team-color=D]{background:#4994df}
+.teams button{padding:0;border:none;border-radius:8px;min-height:0;font-weight:400}
+.teams [aria-pressed=true]{font-weight:700;box-shadow:inset 0 0 0 2px #20202088}
+.teamBadge{padding:1px 9px;line-height:20px;font-size:15px}
+.seats{flex:1;min-width:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));grid-auto-rows:196px;align-content:start;gap:7px;overflow-y:auto;padding-bottom:2px}
+.seat.row{display:grid;grid-template-columns:minmax(0,1fr) 104px;grid-template-rows:minmax(0,1fr) 27px;gap:5px;padding:9px 10px;margin:0;min-width:0;background:#e4e4e4;border:0;box-shadow:0 1px 1px #888;border-radius:8px}
+.seatPhoto{width:min(100%,137px);aspect-ratio:1;font-size:60px}
+.seatTools{align-self:stretch;display:flex;flex-direction:column;align-items:end;gap:5px}
+.seatTools .owner{color:#e4381e;font-size:18px}
+.seatTools button,.seatTools select{min-height:28px;height:28px;padding:2px 5px;font-size:14px;max-width:100%;background:#f7f7f7;border-color:#ccc}
+.seatTools .plain{background:none;border:none}
+.seatName{grid-column:1/-1;display:flex;gap:4px;align-items:center;min-width:0;width:100%;font-size:19px}
+.seatName strong{min-width:0;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.seats>[data-act=saveReplay]{align-self:start;justify-self:start}
 .stage{background:#55a650 url(gamebg.png) repeat;background-size:250px 250px;isolation:isolate;overflow-x:hidden;overflow-y:auto;padding-inline:16px;scrollbar-width:thin}
 #shell.inroom:has(.stage){background:url(gamebg.png) 0 37px/250px 250px repeat}
 #shell.inroom:has(.stage) header{background:#212121}
@@ -243,20 +274,26 @@ dialog:has(#quickJoin,#dict) .modalHead .icon{display:none}
 #history article:first-child{animation:insertHistory .3s ease-out}
 @keyframes insertHistory{from{flex-basis:0;padding:0;opacity:0}to{flex-basis:263px;opacity:1}}
 .player{position:relative}
-.player output{position:absolute;right:85px;top:0;color:#2255ff;font-size:29px;line-height:1;font-weight:700;text-shadow:0 1px 1px #000033;animation:gain 2s ease forwards;pointer-events:none;z-index:1}
+.player output{position:absolute;right:12px;top:55%;color:#2255ff;font-size:29px;line-height:1;font-weight:700;text-shadow:0 1px 1px #fff;animation:gain 2s ease forwards;pointer-events:none;z-index:1}
 @keyframes gain{0%{opacity:1}100%{opacity:0;transform:translateY(-42px)}}
 #history article strong,#history article div{font-weight:400;display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 #history article div{font-size:15px;color:#aaa}
 #history .tag{color:#8acfff}
-#players{max-width:none;width:100%}
-.player{background:#ddd;border-color:#ddd;min-height:35px;margin-bottom:4px;border-radius:6px;box-shadow:0 1px 1px #141414;color:#111}
-.player b{font-size:18px;font-variant-numeric:tabular-nums}
-#players .player.active:not(.lost){background:#dfd;border-color:#009000;animation:currentTurn 2s linear infinite}
+#players{position:relative;max-width:none;width:100%;display:flex;gap:8px;overflow:auto hidden;padding:1px 1px 4px;scrollbar-width:thin}
+#players .player{flex:0 0 146px;display:flex;flex-direction:column;gap:3px;background:#badefa;border:2px solid transparent;min-height:0;padding:8px 9px 6px;margin:0;border-radius:8px;box-shadow:0 1px 1px #242424;color:#111}
+.playerPhoto{position:relative;width:100%;aspect-ratio:1;font-size:62px}
+.playerPhoto .teamBadge,.playerPhoto .stat{position:absolute;top:0;left:0;font-size:13px;font-weight:600;padding:0 5px}
+.playerPhoto .stat{top:auto;bottom:0;left:auto;right:0;background:#161616dd;color:white}
+.stat:empty{display:none}
+.player .seatName{height:24px;font-size:18px}
+.player .seatName strong{font-weight:600}
+#players .player>b{font:400 39px/1.06 Arimo,Arial,sans-serif;font-variant-numeric:tabular-nums}
+#players .player.active:not(.lost){background:#c2edff;border-color:#009000;animation:currentTurn 2s linear infinite}
 @keyframes currentTurn{0%,100%{border-color:#3eff3e}50%{border-color:#009000}}
 @media(prefers-reduced-motion:reduce){#players .player.active:not(.lost){animation:none}}
 #players .player.lost{background:#f59e9e;border-color:#f66}
 @media(max-height:780px){
- body{--brand:46px;--ribbon:22px}
+ body{--brand:46px}
  #profile .profileLevel{margin:0;font-size:16px}
  #profile .xp{height:30px}
  #profile .profileInfo{padding-block:1px}
@@ -264,18 +301,19 @@ dialog:has(#quickJoin,#dict) .modalHead .icon{display:none}
  #round{height:50px;padding-top:25px}
 }
 @media(min-width:671px){
+ #shell.inroom:has(.roomBoard){grid-template-columns:clamp(200px,21%,262px) minmax(0,1fr);grid-template-rows:37px 31px minmax(0,1fr) clamp(180px,28dvh,250px);max-height:752px}
+ #shell:has(.roomBoard) #profile{display:flex;flex-direction:column}
+ #shell.inroom nav{width:100%;gap:0}
+ #shell.inroom nav button:not(.navicon){width:125px;flex:0 1 125px;min-width:0;font-size:16px}
+ #shell.inroom nav .navicon{width:37.5px}
  body:has(.home){--brand:clamp(46px,8.65dvh,76px)}
  #shell.home{max-height:752px;grid-template-rows:37px minmax(0,1fr) clamp(180px,29dvh,251px)}
  #shell.inroom:has(.stage){max-height:752px;grid-template-rows:37px 31px minmax(0,1fr) clamp(146px,24.4dvh,190px)}
  #shell.inroom:has(.stage) footer{padding:7px 6px}
 }
 @media(min-width:671px) and (max-height:846px){
- body:has(.stage){--brand:0px;--ribbon:22px}
+ body:has(.stage){--brand:0px}
  body:has(.stage) #brand{display:none}
-}
-@media(min-width:671px) and (max-height:800px){
- body:has(.stage){--ribbon:8px}
- body:has(.stage) #ribbon{font-size:0}
 }
 @media(max-width:1050px){
  #badges>div,#badges #chain{width:90px;height:93px;right:calc(100% + 19px)}
@@ -307,9 +345,9 @@ dialog:has(#quickJoin,#dict) .modalHead .icon{display:none}
  .search input{width:120px}
 }
 @media(max-width:670px){
- body{--brand:38px;--ribbon:21px}
+ body{--brand:38px}
  #brand{padding:0 10px}h1{font-size:18px}h1 img{width:24px}#account{font-size:14px}
- #ribbon{font-size:12px}
+ #ribbon{font-size:14px}
  #shell{min-height:340px}
  #shell.home,#shell.inroom{grid-template-columns:1fr;grid-template-rows:32px minmax(0,1fr) 135px}
  #shell.inroom{grid-template-rows:32px 30px minmax(0,1fr) 130px}
@@ -330,6 +368,15 @@ dialog:has(#quickJoin,#dict) .modalHead .icon{display:none}
  .home .historyTab{grid-column:7}
  .home .rankTab{grid-column:8}
  .inroom nav{width:100%}
+ #shell.inroom:has(.roomBoard){grid-template-rows:64px 30px minmax(0,1fr) 135px;background:linear-gradient(transparent 64px,#eee 64px)}
+ .roomBoard{gap:6px;padding:7px 4px}
+ .teams{width:40px;font-size:14px}
+ .seat.row{grid-template-columns:minmax(0,1fr) 98px}
+ #players .player{flex-basis:119px;padding:6px}
+ #players .player>b{font-size:32px}
+ .player .seatName{font-size:15px}
+ .player .level{font-size:12px}
+ .playerPhoto{font-size:48px}
  .inroom nav button:not(.navicon){width:auto;flex:1;min-width:0;font-size:13px}
  .cap{font-size:14px}
  .rooms{flex:1}
@@ -342,7 +389,7 @@ dialog:has(#quickJoin,#dict) .modalHead .icon{display:none}
  .inroom #status span:last-child{flex-shrink:1;min-width:0}
  .inroom #status span:first-child{max-width:25%}
  #entry{margin:2px;width:calc(100% - 4px)}
- #entry button,#entry input{min-height:34px;height:34px}
+ #entry button,#entry input{min-height:34px;height:34px;padding-inline:7px;font-size:14px}
  #send{width:53px}
  #history article{flex-basis:216px}
  #log b{min-width:0}#log{padding:4px}#log>div{gap:4px;grid-template-columns:67px minmax(0,1fr);font-size:13px;line-height:18px;min-height:18px}#log time{display:none}
@@ -358,4 +405,20 @@ dialog:has(#quickJoin,#dict) .modalHead .icon{display:none}
  #profile{display:none}
  .player{padding:4px 7px}
  .player b{font-size:15px}
+}
+@media(min-width:671px) and (max-width:990px){
+ #shell.inroom:has(.roomBoard){grid-template-rows:64px 31px minmax(0,1fr) clamp(180px,28dvh,250px);background:linear-gradient(transparent 64px,#eee 64px)}
+}
+@media(max-width:990px){
+ #shell.inroom:has(.roomBoard) nav{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));grid-template-rows:32px 32px}
+ #shell.inroom:has(.roomBoard) nav button{width:100%;height:32px;grid-column:span 2;font-size:13px;line-height:14px}
+ #shell.inroom:has(.roomBoard) nav button:not(.navicon){width:100%;grid-column:span 5;font-size:13px}
+ #shell.inroom:has(.roomBoard) nav button.quickTab{grid-column:span 6}
+ #shell.inroom:has(.roomBoard) nav button.adminTab{grid-column:span 4}
+ #shell.inroom:has(.roomBoard) nav button.leaveTab{grid-row:2;grid-column:16/21}
+ #shell.inroom:has(.roomBoard) nav:has(.quickTab):not(:has(.adminTab)) :is(.inviteTab,.botTab,.startTab,.leaveTab){grid-column:span 6;grid-row:auto}
+ #shell.inroom:has(.roomBoard) nav:not(:has(.quickTab)) button:not(.navicon){grid-column:span 8}
+}
+@media(max-width:359px){
+ #shell.inroom:has(.roomBoard) nav button:not(.navicon){font-size:12px}
 }
