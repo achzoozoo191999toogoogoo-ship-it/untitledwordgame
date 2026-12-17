@@ -1,8 +1,8 @@
-body{--brand:58px;--ribbon:0px;background:#212121;color:#161616;min-height:100dvh;font:16px Source,Arial,sans-serif}
-:root{background:#212121}
+body{--brand:58px;--ribbon:0px;background:#1e1e1e;color:#161616;min-height:100dvh;font:16px Source,Arial,sans-serif}
+:root{background:#1e1e1e}
 body:before{content:'';position:fixed;inset:0;background:url(pattern.svg) repeat;opacity:.95;filter:brightness(.65);pointer-events:none}
 #brand,#ribbon,#shell{position:relative}
-#brand{height:var(--brand);max-width:1480px;display:flex;align-items:center;justify-content:space-between;margin:auto;padding:0 25px;color:#fff}
+#brand{height:var(--brand);display:flex;align-items:center;justify-content:space-between;padding:0 max(25px,calc(50% - 715px));background:#111;color:#fff}
 h1{font-size:26px;font-weight:700;gap:.22em}
 h1 span{color:#ffce53}
 #account{display:flex;align-items:center;gap:14px;font-size:18px;min-width:0;max-width:50%}
