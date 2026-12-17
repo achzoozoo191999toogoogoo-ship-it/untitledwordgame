@@ -283,9 +283,24 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 UWG additional English data
 English Wiktionary contributors via Tatu Ylonen, Wiktextract and Kaikki.org.
 https://kaikki.org/dictionary/English/ (2026-10-01 dump, extracted 2026-10-30)
+https://kaikki.org/dictionary/Middle%20English/ and https://kaikki.org/dictionary/Old%20English/
+Historical headwords, inflections and selected glosses from English Wiktionary contributors.
+The source spelling and, where applicable, a simplified keyboard spelling are indexed.
+For historical revision histories use the Middle_English or Old_English section of the entry.
 https://en.wiktionary.org/ (entry and revision history: https://en.wiktionary.org/wiki/WORD#English)
 english.gz and english-notes.gz: filtered English headwords and selected glosses, normalized, deduplicated and compressed.
 These two data files are licensed under CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+
+Additional historical headwords and selected glosses from public-domain works in the USA:
+Mayhew and Skeat, A Concise Dictionary of Middle English: https://www.gutenberg.org/ebooks/10625
+Coleridge, A Dictionary of the First or Oldest Words in the English Language: https://www.gutenberg.org/ebooks/41975
+Skeat, A Glossary of Tudor and Stuart Words: https://www.gutenberg.org/ebooks/62809
+Davidson (ed.), Chambers's Twentieth Century Dictionary:
+https://www.gutenberg.org/ebooks/37683 and https://www.gutenberg.org/ebooks/38538
+https://www.gutenberg.org/ebooks/38699 and https://www.gutenberg.org/ebooks/38700
+Historical usage reference: Murray's New English Dictionary, https://wehd.com/74/Quomodocunquize.html
+Contemporary vocabulary references: Cambridge Dictionary blog, New Words archives,
+https://dictionaryblog.cambridge.org/category/new-words/ (UWG-written definitions).
 
 Webster's Unabridged Dictionary, Project Gutenberg #29765 (public domain in the USA).
 https://www.gutenberg.org/ebooks/29765

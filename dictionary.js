@@ -45,7 +45,10 @@ export async function load(progress){
  progress('Loading definitions…')
  const [definitions,notes]=await Promise.all([compressed('definitions'),expanded?compressed('english-notes'):{}])
  lex.defs=definitions
- for(const w of Object.keys(notes))if(!Object.hasOwn(lex.defs,w))lex.defs[w]=notes[w]
+ for(const w of Object.keys(notes)){
+  if(!Object.hasOwn(lex.defs,w))lex.defs[w]=notes[w]
+  else lex.defs[w]=[...new Set([...lex.defs[w],...notes[w]])]
+ }
 }
 export const has=w=>lex.base.has(w)||lex.tags.has(w)
 export function target(letter,length=0,exclude=new Set(),long=false,short=false){
