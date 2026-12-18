@@ -1,14 +1,14 @@
 import icons from './icons.js'
 import * as replay from './replay.js'
 import {audioRate} from './audio.js'
-import {quick,refreshQuick,dictionary,wordbook,missingDefinition} from './menus.js'
+import {quick,refreshQuick,dictionary,wordbook,meaning} from './menus.js?v=definition-preview'
 import {ranking,syncRank} from './ranking.js'
 import * as admin from './admin.js'
 import * as account from './account.js'
 import {panel,renderRoom,offlineStorage} from './admin-panel.js'
 import * as announcements from './announcements.js'
 import {profileArt,disc,editPicture,myPicture,pictureOK,portrait} from './art.js'
-import {lex,load,norm,range,random,topicsFor,wordCount} from './dictionary.js'
+import {lex,load,norm,range,random,wordCount} from './dictionary.js'
 import {Match,valid,modes,order,levels,turns,wordReveals,roundLeft,chain,personal,boards,times,defaults,colors,missions,missionRules} from './game.js'
 import {net,selfID as id,people,rooms} from './network.js'
 import {reset,frame,reveal,fail,esc} from './effects.js'
@@ -442,8 +442,43 @@ function renderHistory(m,p,board){
  if(board||!entries.length){list.replaceChildren();list.dataset.first='';return}
  if(previous===String(entries[0].no))return
  list.dataset.first=entries[0].no
- list.innerHTML=entries.map(e=>'<article title="'+esc(e.w)+'"><strong>'+esc(e.w)+'</strong><div>'+topicsFor(e.w).map(t=>'<span class="tag">&lt;'+esc(t)+'&gt; </span>').join('')+(Object.hasOwn(lex.defs,e.w)?'[1] '+esc(lex.defs[e.w][0]):missingDefinition())+'</div></article>').join('')
+ list.innerHTML=entries.map(e=>'<article tabindex="0"><strong>'+esc(e.w)+'</strong><div>'+meaning(e.w)+'</div></article>').join('')
+ for(const card of list.children)bindHistoryPreview(card)
  list.scrollLeft=0
+}
+function bindHistoryPreview(card){
+ if(!card.showPopover){card.title=card.innerText;return}
+ let tip,timer
+ function show(){
+  clearTimeout(timer)
+  if(!tip){
+   // Keep the full text accessible on the card. Its visual copy escapes the scrolling strip.
+   tip=document.createElement('section')
+   tip.popover='auto'
+   tip.className='historyPreview'
+   tip.setAttribute('aria-hidden','true')
+   tip.append(...Array.from(card.children,node=>node.cloneNode(true)))
+   card.append(tip)
+  }
+  if(tip.matches(':popover-open'))return
+  const rect=card.getBoundingClientRect(),scale=parseFloat(getComputedStyle(document.body).getPropertyValue('--ui-scale'))||1
+  const gap=6,below=innerHeight-rect.bottom-2*gap,above=rect.top-2*gap
+  tip.style.maxHeight=''
+  tip.showPopover()
+  tip.scrollTop=0
+  const {width,height}=tip.getBoundingClientRect()
+  const up=height>below&&above>below
+  const left=Math.max(gap,Math.min(rect.left+(rect.width-width)/2,innerWidth-width-gap))
+  tip.style.left=left/scale+'px'
+  tip.style.top=(up?rect.top-gap-Math.min(above,height):rect.bottom+gap)/scale+'px'
+  tip.style.maxHeight=Math.max(0,up?above:below)/scale+'px'
+ }
+ card.onpointerenter=e=>{if(e.pointerType!=='touch')show()}
+ card.onpointerleave=e=>{
+  if(e.pointerType!=='touch')timer=setTimeout(()=>tip?.hidePopover(),130)
+ }
+ card.onfocus=card.onclick=show
+ card.onblur=()=>tip?.hidePopover()
 }
 function prompt(){
  const p=shown(),m=s.cfg.mode

@@ -180,7 +180,9 @@ dialog:has(#quickJoin,#dict,#config) .modalHead .icon{display:none}
 #dict input{margin-right:30px}
 #defs{--definition-text:#bbb;grid-column:1/-1;height:min(244px,46dvh);min-height:110px;background:#111;color:var(--definition-text);border-radius:10px;line-height:1.25;padding:6px 8px;overflow-y:auto;overflow-wrap:anywhere;scrollbar-color:#aaa #111;scrollbar-width:thin}
 #defs .tag{color:#8acfff;font-weight:400}
-#defs .index{display:inline-block;min-width:1.15em;padding:0 .2em;line-height:1.05;text-align:center;background:var(--definition-text);color:#000;font-variant-numeric:tabular-nums}
+#defs .index,#history .index{display:inline-block;line-height:1;padding:0 1px;margin:0 1px;background:#bbb;color:#111;font-weight:700}
+#savedWords .sense{display:block}
+#savedWords .index{margin-right:3px}
 #savedWords .index::before{content:"["}
 #savedWords .index::after{content:"]"}
 .dialogActions{grid-column:1/-1;display:flex;align-items:end;justify-content:space-between;gap:4px}
@@ -380,14 +382,19 @@ dialog:has(#botSettings){width:min(390px,94%)}
  .surface:has(.board){width:min(625px,100%)}
  #shell.inroom:has(.stage) #log{padding:14px 6px 6px}
 }
-#history article{height:45px;flex:0 0 263px;max-width:100%;text-align:center;background:#232323;color:#eee;padding:1px 8px;line-height:21px;font-size:16px;overflow:hidden;border-radius:12px;border:0}
+#history article{height:45px;flex:0 0 263px;max-width:100%;text-align:center;background:#232323;color:#eee;padding:1px 8px;line-height:21px;font-size:16px;overflow:hidden;border-radius:12px;border:0;cursor:help}
 #history article:first-child{animation:insertHistory .3s ease-out}
 @keyframes insertHistory{from{flex-basis:0;padding:0;opacity:0}to{flex-basis:263px;opacity:1}}
 .player{position:relative}
 .player output{position:absolute;right:12px;top:55%;color:#2255ff;font-size:29px;line-height:1;font-weight:700;text-shadow:0 1px 1px #fff;animation:gain 2s ease forwards;pointer-events:none;z-index:1}
 @keyframes gain{0%{opacity:1}100%{opacity:0;transform:translateY(-42px)}}
-#history article strong,#history article div{font-weight:400;display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-#history article div{font-size:15px;color:#aaa}
+#history article:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+#history article>strong,#history article>div{font-weight:400;display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#history article>div{font-size:15px;color:#aaa}
+#history .historyPreview{position:fixed;inset:auto;margin:0;width:min(275px,100vw - 12px);padding:7px 9px;border:0;border-radius:6px;background:rgb(0 0 0 / .8);color:#bbb;text-align:center;font-size:15px;line-height:1.2;white-space:normal;overflow-wrap:anywhere;overflow:auto;scrollbar-width:thin;cursor:auto}
+#history .historyPreview strong{display:block;font-size:16px;font-weight:400;color:#eee;margin-bottom:4px}
+#history .historyPreview div:empty{display:none}
+#history .historyPreview strong:has(+div:empty){margin-bottom:0}
 #history .tag{color:#8acfff}
 #players{position:relative;max-width:none;width:100%;display:flex;gap:8px;overflow:auto hidden;padding:1px 1px 4px;scrollbar-width:thin}
 #players .player{flex:0 0 146px;display:flex;flex-direction:column;gap:3px;background:#ddd;border:2px solid #ddd;min-height:0;padding:8px 9px 6px;margin:0;border-radius:8px;box-shadow:0 1px 1px #242424;color:#111}
