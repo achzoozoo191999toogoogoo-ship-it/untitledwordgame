@@ -4,15 +4,29 @@ import {localData} from './storage.js'
 const storageKey='uwg-biology-pack-v1'
 let blocks=[],count=0,busy=false
 export const packCount=()=>count
-export function inBiology(word){
- if(!blocks.length||!word||word.includes('\n'))return false
+function blockIndex(word){
  let lo=0,hi=blocks.length
  while(lo<hi){
   const mid=(lo+hi)>>>1
   if(blocks[mid].first<=word)lo=mid+1
   else hi=mid
  }
- return lo>0&&blocks[lo-1].text.includes('\n'+word+'\n')
+ return lo-1
+}
+export function inBiology(word){
+ if(!blocks.length||!word||word.includes('\n'))return false
+ return blocks[blockIndex(word)]?.text.includes('\n'+word+'\n')??false
+}
+// Seek into the block index without materializing millions of names.
+export function* biologyWords(prefix,after){
+ const start=after>prefix?after:prefix
+ for(let i=Math.max(0,blockIndex(start));i<blocks.length;i++){
+  for(const word of blocks[i].text.split('\n')){
+   if(!word||word<=after||word<prefix)continue
+   if(!word.startsWith(prefix))return
+   yield word
+  }
+ }
 }
 export function biologySample(){
  if(!blocks.length)return ''

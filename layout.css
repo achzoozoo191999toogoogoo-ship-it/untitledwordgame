@@ -245,8 +245,46 @@ dialog:has(#quickJoin,#dict,#config) .modalHead .icon{display:none}
 #admin .rememberAdmin{flex-direction:row;align-items:center;cursor:pointer;font-weight:400;gap:6px}
 #admin textarea{border:1px solid #c6cdd5;border-radius:6px;padding:7px 11px;resize:vertical;font:400 16px Source,Arial,sans-serif}
 #wordEditor,#announcementForm{display:grid;gap:9px;border-block:1px solid #ddd;padding:12px 0}
-#customList{max-height:calc(23 * var(--vh));overflow:auto;margin-top:6px}
-#customList small{display:block;overflow:hidden;text-overflow:ellipsis}
+dialog:has(#dictionaryManager){width:min(970px,96%);padding:18px}
+#dictionaryManager{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(320px,1fr);gap:20px;border-top:1px solid var(--line)}
+#catalog{display:flex;flex-direction:column;min-width:0;gap:9px;padding-top:10px}
+.catalogHead,.editorHead,.catalogPages,.catalogFilters,.catalogFilters>div{display:flex;align-items:center;gap:6px}
+.editorHead,.catalogPages{justify-content:space-between}
+.catalogHead strong,.editorHead strong{font-size:18px}
+#admin .catalogHead [data-tool=refresh]{margin-left:auto}
+#admin .catalogHead [data-tool=export]{margin-left:0}
+.catalogFilters>div{flex:1;min-width:0;position:relative}
+.catalogFilters svg{position:absolute;left:10px;pointer-events:none;color:var(--muted)}
+#wordSearch{padding-left:34px}
+#topicFilter{max-width:42%}
+#dictionaryRows{height:clamp(240px,40vh,426px);min-height:0;overflow:auto;scrollbar-gutter:stable;border-block:1px solid var(--line)}
+#dictionaryRows button{display:flex;text-align:left;width:100%;justify-content:space-between;border:none;border-radius:0;background:white;border-bottom:1px solid #e4e8eb;padding:9px;min-height:46px}
+#dictionaryRows button:hover{background:#eef6ff}
+#dictionaryRows button[aria-pressed=true]{background:#ddecff;box-shadow:inset 3px 0 #357cc7}
+#dictionaryRows button span{min-width:0}
+#dictionaryRows button :is(b,small){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dictionaryRows small{font-size:14px;font-weight:400}
+#dictionaryRows small:not(.tag),#dictionaryRows svg,.catalogPages,#dictionaryRows p{color:var(--muted)}
+#dictionaryRows p{padding:16px;text-align:center}
+.catalogPages [data-tool=prev] svg{transform:rotate(180deg)}
+#dictionaryManager #wordEditor{margin:0;min-width:0;padding:10px 0 0 20px;align-content:start;grid-template-columns:minmax(0,1fr);border:0;border-left:1px solid var(--line)}
+.editorHead{min-height:36px}
+#wordEditor textarea{min-height:60px;overflow-wrap:anywhere}
+#wordEditor textarea[readonly]{background:#f3f5f7}
+#wordEditor [data-tool=delete]{margin-left:auto;color:#b83232}
+#wordImport{border-top:1px solid var(--line);padding-top:12px}
+#wordImport a{color:#225e9e}
+@media(max-width:720px){
+ dialog:has(#dictionaryManager){padding:12px}
+ #dictionaryManager{display:block}
+ #dictionaryRows{height:clamp(155px,30vh,250px)}
+ #dictionaryManager #wordEditor{padding:10px 0 0;border-left:none;border-top:1px solid var(--line);margin-top:10px}
+ #catalog{gap:5px}
+ .catalogFilters{flex-wrap:wrap}
+ .catalogFilters>div{min-width:130px}
+ #topicFilter{max-width:45%}
+ #admin:has(#dictionaryManager) .adminNav button{padding:0 7px}
+}
 #adminNote{font-size:15px;color:#114467;overflow-wrap:anywhere}
 #adminNote:empty{display:none}
 .waiting{background:#eee}

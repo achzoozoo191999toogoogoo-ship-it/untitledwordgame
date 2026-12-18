@@ -5,7 +5,7 @@ import {quick,refreshQuick,dictionary,wordbook,missingDefinition} from './menus.
 import {ranking,syncRank} from './ranking.js'
 import * as admin from './admin.js'
 import * as account from './account.js'
-import {panel,renderRoom} from './admin-panel.js'
+import {panel,renderRoom,offlineStorage} from './admin-panel.js'
 import * as announcements from './announcements.js'
 import {profileArt,disc,editPicture,myPicture,pictureOK,portrait} from './art.js'
 import {lex,load,norm,range,random,topicsFor,wordCount} from './dictionary.js'
@@ -96,6 +96,7 @@ function info(){
 function prefs(){
  popup('Preferences','<div class="pref">'+(s?'':btn('account',account.signedIn()?'Account':'Log in','','UserRound')+(account.signedIn()?'':btn('profile','Player name','','Pencil'))+btn('picture','Profile picture','','UserRound'))+btn('soundPref',isMuted()?'Enable sound':'Mute sound','','Volume2')+btn('motion',localStorage.uwgCalm==='1'?'Enable screen shake':'Disable screen shake')+
  '<label><input type="checkbox" id="showNoDefinition">Show "No definition available"</label>'+
+ (admin.unlocked()?btn('offlineStorage','Offline storage','','BookOpen'):'')+
  (announcements.isHidden()?btn('showAnnouncement','Show announcement'):'')+btn('admin','Admin access','','KeyRound')+'</div>')
  const show=$('#showNoDefinition')
  show.checked=localStorage.uwgNoDefinition==='1'
@@ -996,6 +997,7 @@ const actions={
  replays:()=>replay.library(ui,playReplay),saveReplay:()=>replay.download(movie?.file),
  info,prefs,online,rank:()=>ranking(ui,me),history:historyView,quick:()=>quick(ui),book:()=>wordbook(ui),
  admin:()=>panel({popup,icon,room:()=>movie?null:s,self:id,authChanged,issue},!movie&&s&&admin.unlocked()?'room':'words'),
+ offlineStorage:()=>offlineStorage(popup),
  showAnnouncement:()=>{announcements.restore();modal.close()},
  motion:()=>{localStorage.uwgCalm=localStorage.uwgCalm==='1'?'0':'1';prefs()},
  soundPref:()=>{toggle();headers();prefs()},

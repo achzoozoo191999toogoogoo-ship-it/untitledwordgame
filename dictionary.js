@@ -52,9 +52,69 @@ export async function load(progress){
  }
 }
 export const hasStandard=w=>lex.base.has(w)||lex.tags.has(w)
-export const has=w=>hasStandard(w)||inBiology(w)
-export const topicsFor=w=>lex.tags.get(w)??(inBiology(w)?['Biology']:[])
-export const wordCount=()=>lex.keys.length+packCount()
+const removed=new Set(),coveredPack=new Set(),usual=new Set(common)
+export const visiblePackWord=w=>!removed.has(w)&&!hasStandard(w)
+export const packOnly=w=>visiblePackWord(w)&&inBiology(w)
+export const has=w=>hasStandard(w)||(!removed.has(w)&&inBiology(w))
+export const topicsFor=w=>lex.tags.get(w)??(packOnly(w)?['Biology']:[])
+export const wordCount=()=>lex.keys.length+packCount()-coveredPack.size
+export function recountPack(changed){
+ coveredPack.clear()
+ if(packCount())for(const w of changed)if(inBiology(w))coveredPack.add(w)
+}
+export const dictionaryEntry=w=>({word:w,topics:topicsFor(w),definitions:Object.hasOwn(lex.defs,w)?lex.defs[w]:[]})
+
+function unlink(list,w){
+ const i=list?.indexOf(w)
+ if(i>=0)list.splice(i,1)
+}
+// Only membership changes touch the large gameplay indexes. Metadata edits leave them in place.
+function membership(w,base,add){
+ const update=(obj,key)=>{
+  if(add)(obj[key]??=[]).push(w)
+  else unlink(obj[key],w)
+ }
+ if(add)lex.keys.push(w)
+ else unlink(lex.keys,w)
+ if(base)lex.base[add?'add':'delete'](w)
+ if(!/^[a-z0-9]+$/.test(w))return
+ const index=lex.index[base?0:1]
+ update(index,w[0]);update(index,'-'+w.at(-1))
+ if(!/^[a-z]+$/.test(w))return
+ update(lex.roundWords,w.length)
+ if(base&&w.length>=3&&w.length<=12)update(lex.targets,w[0])
+}
+export function changeEntry(w,tags,definitions){
+ const exists=hasStandard(w),base=lex.base.has(w)
+ if(inBiology(w))coveredPack.add(w)
+ const old=lex.tags.get(w)||[]
+ for(const tag of old){
+  if(tags?.includes(tag))continue
+  const list=lex.topics[tag]
+  unlink(list,w)
+  if(!list.length)delete lex.topics[tag]
+ }
+ if(!tags){
+  if(exists)membership(w,base,false)
+  removed.add(w)
+  unlink(common,w)
+  lex.tags.delete(w)
+  delete lex.defs[w]
+  return
+ }
+ removed.delete(w)
+ if(usual.has(w)&&!common.includes(w))common.push(w)
+ if(!exists)membership(w,true,true)
+ else if(!base&&!tags.length){
+  membership(w,false,false)
+  membership(w,true,true)
+ }
+ for(const tag of tags)if(!old.includes(tag))(lex.topics[tag]??=[]).push(w)
+ if(tags.length)lex.tags.set(w,tags)
+ else lex.tags.delete(w)
+ if(definitions.length)lex.defs[w]=definitions
+ else delete lex.defs[w]
+}
 export function target(letter,length=0,exclude=new Set(),long=false,short=false){
  const allowed=w=>!exclude.has(w)&&(!length||w.length===length)&&(!long||w.length>=10)&&(!short||w.length<=9)
  const pool=lex.targets[letter]||[]
@@ -68,12 +128,12 @@ export function target(letter,length=0,exclude=new Set(),long=false,short=false)
 }
 export function candidate({required='',reverse=false,topic='',used,allow,cap,skill=0}){
  const order=Math.random()<.25?[1,0]:[0,1]
- const pools=topic?[lex.topics[topic]||[]]:order.map(i=>required?lex.index[i][(reverse?'-':'')+(reverse?required.at(-1):required[0]) ]||[]:i?lex.topics[choice(Object.keys(lex.topics))]:lex.keys)
+ const pools=topic?[lex.topics[topic]||[]]:order.map(i=>required?lex.index[i][(reverse?'-':'')+(reverse?required.at(-1):required[0]) ]||[]:i?lex.topics[choice(Object.keys(lex.topics))]||[]:lex.keys)
  const valid=w=>w&&w.length<=cap&&!used.has(w)&&allow(w)
  if(topic==='Biology'&&packCount()&&Math.random()<.75){
   for(let i=0;i<40;i++){
    const w=biologySample()
-   if(valid(w))return w
+   if(valid(w)&&visiblePackWord(w))return w
   }
  }
  if(skill===0&&!topic){

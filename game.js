@@ -168,7 +168,8 @@ export class Match {
    else {s.prompt=n+'²';this.answer=String(n*n)}
   }else{
    let relay=m==='five_letter_relay'
-   const w=target(s.letter,relay?5:0,this.used,!relay&&s.cfg.long,s.cfg.short)||target(s.letter,relay?5:0)||'apple'
+   const w=target(s.letter,relay?5:0,this.used,!relay&&s.cfg.long,s.cfg.short)||target(s.letter,relay?5:0)||Object.keys(lex.targets).map(c=>target(c,relay?5:0)).find(Boolean)
+   if(!w)return this.finish(t)
    this.answer=w
    if(relay)s.prompt=w.slice(0,3)+'○○'
    if(m==='typing_battle')s.prompt=w

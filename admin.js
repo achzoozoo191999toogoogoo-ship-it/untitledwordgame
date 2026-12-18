@@ -1,4 +1,4 @@
-import {lex,norm,has,hasStandard} from './dictionary.js'
+import {norm,has,hasStandard,dictionaryEntry,changeEntry,recountPack} from './dictionary.js'
 import {restoreBiology} from './biology.js'
 import {localData} from './storage.js'
 
@@ -102,9 +102,9 @@ export async function checkCommand(packet,room,player){
 const endpoint='https://uwg-rankings.russet-sugar-9640.chatgpt.site/dictionary'
 const live=location.origin==='https://fleroxatin.github.io'
 const cachePrefix='uwg-dictionary-v2:'
-const additions=new Map(),pendingLegacy=new Map(),tails=new Map()
+const changed=new Set(),pendingLegacy=new Map()
 let version=0,loaded=false,queue=Promise.resolve(),notify
-export const entries=()=>Array.from(additions.values())
+export const packChanged=()=>recountPack(changed)
 export const wordVersion=()=>version
 export const pendingWords=()=>pendingLegacy.size
 const validWord=w=>typeof w==='string'&&w.length<=1500&&/^[a-z0-9]+(?: [a-z0-9]+)*$/.test(w)
@@ -115,50 +115,23 @@ function rowFor(word,topic,definition){
  const tag=norm(topic)
  return [word,['','custom','extra words'].includes(tag)?'':tag==='plants'?'Biology':topic.trim(),definition]
 }
-function append(list,w){
- if(!tails.has(list))tails.set(list,list.length)
- list.push(w)
-}
-// All published words enter the same main indexes, even when they also have a topic.
-function indexWord({word:w,topic,definition}){
- lex.base.add(w)
- append(lex.keys,w)
- if(topic){
-  append(lex.topics[topic]??=[],w)
-  lex.tags.set(w,[topic])
- }
- if(definition)lex.defs[w]=[definition]
- if(w.includes(' '))return
- const first=w[0],last='-'+w.at(-1),index=lex.index[0]
- append(index[first]??=[],w)
- append(index[last]??=[],w)
- if(/^[a-z]+$/.test(w)){
-  append(lex.roundWords[w.length]??=[],w)
-  if(w.length>=3&&w.length<=12)append(lex.targets[first]??=[],w)
- }
+function checkedRow(row){
+ const [word,tags,defs]=row
+ if(typeof word!=='string'||!word||word.length>1500||word!==word.trim()||/[\u0000-\u001f]/.test(word))throw Error('Invalid dictionary word.')
+ if(row.length===1)return row
+ if(!Array.isArray(tags))return rowFor(...row)
+ if(tags.length>64||!Array.isArray(defs)||defs.length>128||defs.some(s=>typeof s!=='string'||s.length>4000))throw Error('Use up to 64 topics and 128 definitions of up to 4,000 characters each.')
+ const names=tags.map(t=>rowFor('a',t,'')[1]).filter(Boolean)
+ return [word,[...new Set(names)],defs]
 }
 function merge(rows){
- // Pure inserts append in place. Only an edit or deletion rebuilds the added tails.
- const rebuild=rows.some(([w])=>additions.has(w))
- if(rebuild){
-  for(const [list,length] of tails)list.length=length
-  tails.clear()
-  for(const {word,topic,definition} of additions.values()){
-   lex.base.delete(word)
-   lex.tags.delete(word)
-   if(definition)delete lex.defs[word]
-   if(topic&&!lex.topics[topic]?.length)delete lex.topics[topic]
-  }
- }
- for(const [word,topic,definition] of rows){
+ for(const [word,topics,defs] of rows){
   pendingLegacy.delete(word)
-  if(hasStandard(word))continue
-  if(topic===undefined){additions.delete(word);continue}
-  const entry={word,topic,definition}
-  additions.set(word,entry)
-  if(!rebuild)indexWord(entry)
+  changed.add(word)
+  if(topics===undefined)changeEntry(word)
+  else if(Array.isArray(topics))changeEntry(word,topics,defs)
+  else changeEntry(word,topics?[topics]:[],defs?[defs]:[])
  }
- if(rebuild)for(const entry of additions.values())indexWord(entry)
 }
 function serial(task){
  const run=queue.then(task)
@@ -168,7 +141,7 @@ function serial(task){
 async function applyPacket(packet,cache){
  const data=await verify(packet,131072)
  if(data?.kind!=='uwg-dictionary-v2'||data.version!==version+1||!Array.isArray(data.rows))throw Error('Invalid dictionary update.')
- const rows=data.rows.map(row=>row.length===1&&validWord(row[0])?row:rowFor(...row))
+ const rows=data.rows.map(checkedRow)
  merge(rows)
  version=data.version
  if(cache)await localData(cachePrefix+version,packet).catch(()=>{})
@@ -209,6 +182,7 @@ async function publish(rows,progress){
  try{
   for(const row of rows){
    const len=JSON.stringify(row).length+1
+   if(len>125000)throw Error('This entry is too large to save.')
    if(size+len>125000)await flush()
    batch.push(row);size+=len
   }
@@ -232,16 +206,23 @@ export function refreshWords(){
  if(!loaded)return Promise.resolve()
  return updateWords()
 }
-export async function editWords(words,topic,definition,remove=false){
+export async function saveEntry(original,topics,definitions){
+ if(!unlocked())throw Error('Admin access required.')
+ if(!loaded)throw Error('Dictionary is still loading.')
+ const w=original.word
+ return updateWords(async()=>{
+  if(!has(w)||JSON.stringify(original)!==JSON.stringify(dictionaryEntry(w)))throw Error('This word changed. Select it again before saving.')
+  await publish([checkedRow(topics===undefined?[w]:[w,topics,definitions])])
+ })
+}
+export async function addWords(words,topic,definition){
  if(!unlocked())throw Error('Admin access required.')
  if(!loaded)throw Error('Dictionary is still loading.')
  if(!words.length)throw Error('Enter at least one word.')
  return updateWords(async()=>{
-  const rows=[...new Set(words)].map(word=>{
-   if(!additions.has(word)&&(remove||has(word)))throw Error(word+' is already in the original dictionary.')
-   return remove?[word]:rowFor(word,topic,definition)
-  })
-  await publish(rows)
+  const rows=[...new Set(words)].filter(word=>!hasStandard(word)).map(word=>rowFor(word,topic,definition))
+  if(rows.length)await publish(rows)
+  return rows.length
  })
 }
 export async function importWords(file,topic,progress){
@@ -290,7 +271,7 @@ export async function startWords(change){
  if(legacy?.kind==='dictionary'&&Array.isArray(legacy.rows)){
   const rows=legacy.rows.filter(r=>!hasStandard(r.word)).map(r=>rowFor(r.word,r.topic,r.definition))
   merge(rows)
-  for(const item of additions.values())pendingLegacy.set(item.word,[item.word,item.topic,item.definition])
+  for(const row of rows)pendingLegacy.set(row[0],row)
  }
  try{
   while(true){
@@ -300,7 +281,7 @@ export async function startWords(change){
   }
  }catch{} // Re-fetch missing or invalid cache entries from the verified feed.
  try{await updateWords()}catch(err){console.warn('Dictionary update pending:',err.message)}
- try{await restoreBiology()}catch(err){console.warn('Biology pack unavailable',err)}
+ try{await restoreBiology();packChanged()}catch(err){console.warn('Biology pack unavailable',err)}
  loaded=true
  const refresh=()=>{if(!document.hidden)refreshWords().catch(()=>{})}
  addEventListener('online',refresh)
