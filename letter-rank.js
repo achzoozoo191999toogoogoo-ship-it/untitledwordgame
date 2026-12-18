@@ -1,0 +1,78 @@
+// Only retain a window of leading results. The packed dictionaries can hold
+// millions of words, so never expand all matches into individual objects.
+export function windowFor(limit,direction,after){
+ const rows=[]
+ const compare=(word,count,item)=>item.count-count||
+  direction*(word.length-item.word.length)||(word<item.word?-1:word>item.word?1:0)
+ function offer(word,count){
+  if(after&&compare(word,count,after)<=0)return
+  if(rows.length===limit&&compare(word,count,rows[limit-1])>=0)return
+  let lo=0,hi=rows.length
+  while(lo<hi){
+   const mid=(lo+hi)>>>1
+   if(compare(word,count,rows[mid])<0)hi=mid
+   else lo=mid+1
+  }
+  rows.splice(lo,0,{word,count})
+  if(rows.length>limit)rows.pop()
+ }
+ return {rows,offer}
+}
+
+// Collect both tie orders together so changing length order is instant.
+export async function rankLetter(words,letter,limit,previous,progress){
+ const longest=windowFor(limit,-1,previous.longest.at(-1))
+ const shortest=windowFor(limit,1,previous.shortest.at(-1))
+ let scanned=0,total=0,frame=performance.now()
+ for(const word of words){
+  let count=0
+  for(let i=word.indexOf(letter);i!==-1;i=word.indexOf(letter,i+1))count++
+  if(count){
+   total++
+   longest.offer(word,count)
+   shortest.offer(word,count)
+  }
+  if(++scanned%2048===0&&performance.now()-frame>=12){
+   if(!progress(scanned))return
+   if(globalThis.scheduler?.yield)await scheduler.yield()
+   else await new Promise(done=>setTimeout(done,0))
+   frame=performance.now()
+  }
+ }
+ return {longest:longest.rows,shortest:shortest.rows,total}
+}
+
+// Each pack stores 256 leaders per order. Once 200 visible leaders remain,
+// no unindexed word in that pack can enter the first five pages.
+let packIndex
+async function unpack(name){
+ const response=await fetch(name+'.gz')
+ if(!response.ok)throw Error('Missing '+name)
+ const bytes=new Uint8Array(await response.arrayBuffer())
+ if(bytes[0]!==31)return bytes
+ return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+}
+async function loadIndex(){
+ const index=await new Response(await unpack('letter-index')).json()
+ await Promise.all([['Chemistry','chem10'],['Geography','geography']].map(async ([topic,name])=>{
+  const hash=await crypto.subtle.digest('SHA-256',await unpack(name))
+  const hex=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')
+  if(index[topic].hash!==hex)delete index[topic]
+ }))
+ return index
+}
+export async function leaders(letter,counts,visible,limit){
+ packIndex??=loadIndex().catch(()=>null)
+ const index=await packIndex
+ const words=new Set()
+ for(const [topic,count] of Object.entries(counts)){
+  const pack=index?.[topic]
+  if(!pack||pack.count!==count||!pack.words[letter])return
+  for(const order of pack.words[letter]){
+   const valid=order.filter(visible)
+   if(valid.length<limit)return
+   for(const word of valid)words.add(word)
+  }
+ }
+ return words
+}

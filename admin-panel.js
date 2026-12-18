@@ -1,7 +1,9 @@
+import {chemistryCount} from './chemistry.js'
+import {rankLetter,leaders} from './letter-rank.js'
 import {lex,norm,hasStandard,packOnly,visiblePackWord,dictionaryEntry,wordCount,expandWord} from './dictionary.js'
 import {esc} from './effects.js'
 import {missions} from './game.js'
-import {packCount,installBiology,packWords} from './biology.js'
+import {geographyCount,packCount,installBiology,packWords} from './biology.js'
 import {announcementEditor} from './announcements.js'
 import {profileKey} from './account.js'
 import {unlocked,unlock,lock,addWords,saveEntry,importWords,pendingWords,refreshWords,wordVersion,packChanged,missingBatches,tagBatches} from './admin.js'
@@ -63,6 +65,8 @@ function dictionaryManager(icon){
   tool('refresh',icon('RefreshCw'),'Sync dictionary')+tool('export',icon('Download'),'Download matching words')+'</div>'+
   '<div class="catalogFilters"><div>'+icon('Search')+'<input id="wordSearch" type="search" placeholder="Word or prefix" aria-label="Search dictionary" maxlength="1500" spellcheck="false" autocomplete="off"></div>'+
   '<select id="topicFilter" aria-label="Filter by topic"></select></div>'+
+  '<div class="letterFilters"><label>Most of<select id="rankLetter" aria-label="Most occurrences of a letter"><option value="">Off</option></select></label>'+
+  '<label>Length<select id="rankOrder" disabled><option value="longest">Longest</option><option value="shortest">Shortest</option></select></label></div>'+
   '<div id="dictionaryRows" aria-label="Dictionary entries"></div>'+
   '<div class="catalogPages">'+tool('prev',icon('ChevronRight'),'Previous page')+'<span id="pageNumber"></span>'+tool('next',icon('ChevronRight'),'Next page')+'</div></div>'+
   '<form id="wordEditor"><div class="editorHead"><strong id="editorTitle">Add words</strong>'+tool('new',icon('Plus'),'New words')+'</div>'+
@@ -76,6 +80,9 @@ function dictionaryManager(icon){
  const form=$('#wordEditor'),f=form.elements,filter=$('#topicFilter'),search=$('#wordSearch'),rows=$('#dictionaryRows')
  const submit=form.querySelector('[type=submit]'),file=$('#wordFile')
  const button=k=>$('[data-tool="'+k+'"]')
+ const letter=$('#rankLetter'),order=$('#rankOrder')
+ for(const ch of 'abcdefghijklmnopqrstuvwxyz')letter.add(new Option(ch.toUpperCase(),ch))
+ let ranking=null
  const size=40
  let page=[],pages=[''],selected=null,sorted,source,sourceVersion,busy=false
  const topicKey=profileKey('uwgLastDictionaryTopic'),batchChoice=$('#batchChoice')
@@ -189,26 +196,92 @@ function dictionaryManager(icon){
    next=pack.next().value
   }
  }
+ // Shared additions, edits and the local Biology pack are always read live.
+ function* candidates(topic,packed){
+  yield* (topic?lex.topics[topic]||[]:lex.keys)
+  yield* packed
+  if(!topic&&packCount()){
+   for(const w of packWords('Biology','',''))if(!packed.has(w)&&visiblePackWord(w))yield w
+  }
+ }
+ async function scan(target){
+  target.scanning=true
+  page=[]
+  rows.innerHTML='<p role="status">Counting letters...</p>'
+  const status=rows.firstChild
+  const active=()=>ranking===target&&form.isConnected&&form.closest('dialog')?.open&&unlocked()
+  button('prev').disabled=button('next').disabled=button('export').disabled=true
+  $('#pageNumber').textContent='Searching...'
+  try{
+   const limit=size*5,topic=filter.value,ch=letter.value
+   let packed
+   if(target.total===null&&!norm(search.value)&&['','Chemistry','Geography'].includes(topic)){
+    const counts={Chemistry:chemistryCount(),Geography:geographyCount()}
+    packed=await leaders(ch,topic?{[topic]:counts[topic]}:counts,visiblePackWord,limit)
+    if(!active())return
+   }
+   const words=packed?candidates(topic,packed):matching('')
+   const result=await rankLetter(words,ch,limit,target,n=>{
+    if(!active())return false
+    status.textContent='Checked '+fmt(n)+' words...'
+    return true
+   })
+   if(!result||!active())return
+   target.longest.push(...result.longest)
+   target.shortest.push(...result.shortest)
+   target.total=packed?Infinity:result.total
+   target.scanning=false
+   list()
+  }catch(err){
+   if(!active())return
+   ranking=null
+   status.textContent='Search failed. '+err.message
+   $('#pageNumber').textContent=''
+  }
+ }
  function list(reset=false){
   if(!form.isConnected)return
   if(reset)pages=['']
   $('#dictionaryCount').textContent=fmt(wordCount())+' words'+(pendingWords()?' · '+fmt(pendingWords())+' pending':'')
-  const results=[]
-  for(const w of matching(pages.at(-1))){
-   results.push(w)
-   if(results.length>size)break
+  order.disabled=!letter.value
+  const download=button('export')
+  download.title=letter.value?'Download ranked page':'Download matching words'
+  download.setAttribute('aria-label',download.title)
+  let ranked
+  if(letter.value){
+   const key=JSON.stringify([letter.value,norm(search.value),filter.value,wordVersion(),packCount(),wordCount()])
+   if(ranking?.key!==key){
+    ranking={key,longest:[],shortest:[],total:null}
+    pages=['']
+   }
+   if(ranking.scanning)return
+   const start=(pages.length-1)*size,items=ranking[order.value]
+   if(ranking.total===null||start>=items.length&&start<ranking.total)return scan(ranking)
+   ranked=items.slice(start,start+size)
+   page=ranked.map(item=>item.word)
+   button('next').disabled=start+size>=ranking.total
+   $('#pageNumber').textContent=(Number.isFinite(ranking.total)?fmt(ranking.total)+' matches · ':'')+'Page '+fmt(pages.length)
+  }else{
+   ranking=null
+   const results=[]
+   for(const w of matching(pages.at(-1))){
+    results.push(w)
+    if(results.length>size)break
+   }
+   if(!results.length&&pages.length>1){pages.pop();return list()}
+   page=results.slice(0,size)
+   button('next').disabled=results.length<=size
+   $('#pageNumber').textContent='Page '+fmt(pages.length)
   }
-  if(!results.length&&pages.length>1){pages.pop();return list()}
-  page=results.slice(0,size)
   button('prev').disabled=pages.length===1
-  button('next').disabled=results.length<=size
-  button('export').disabled=!page.length
-  $('#pageNumber').textContent='Page '+fmt(pages.length)
+  download.disabled=!page.length
   rows.innerHTML=page.map((w,i)=>{
    const {topics,definitions}=dictionaryEntry(w)
    return '<button type="button" data-idx="'+i+'" aria-pressed="'+(w===selected?.word)+'" title="'+esc(w)+'"><span><b>'+esc(w)+'</b>'+
     (topics.length?'<small class="tag">'+esc(topics.join(', '))+'</small>':'')+
-    (definitions.length?'<small>'+esc(definitions[0])+'</small>':'')+'</span>'+icon('Pencil')+'</button>'
+    (definitions.length?'<small>'+esc(definitions[0])+'</small>':'')+'</span>'+
+    (ranked?'<span class="letterStats"><b>'+letter.value.toUpperCase()+' × '+ranked[i].count+'</b><small>'+w.length+' chars</small></span>':'')+
+    icon('Pencil')+'</button>'
   }).join('')||'<p>No matching words.</p>'
   rows.scrollTop=0
  }
@@ -237,7 +310,7 @@ function dictionaryManager(icon){
  }
  button('prev').onclick=()=>{pages.pop();list()}
  button('next').onclick=()=>{pages.push(page.at(-1));list()}
- search.oninput=filter.onchange=()=>list(true)
+ search.oninput=filter.onchange=letter.onchange=order.onchange=()=>list(true)
  function endRepair(saved=false){
   const [words,topic,definition]=repair.draft
   editor()
@@ -284,7 +357,7 @@ function dictionaryManager(icon){
     const added=await addWords(words,topic,f.definition.value.trim())
     if(added)remember(topic)
     if(!form.isConnected)return
-    editor();filter.value='';search.value=words[0]||'';pages=['']
+    editor();letter.value=filter.value='';search.value=words[0]||'';pages=['']
     note('Published '+fmt(added)+'. Duplicates skipped: '+fmt(words.length-added)+'.')
    }
   })
@@ -308,7 +381,7 @@ function dictionaryManager(icon){
  button('export').onclick=()=>run(async()=>{
   const parts=[],enc=new TextEncoder()
   let chunk='',n=0
-  for(const word of matching('')){
+  for(const word of letter.value?page:matching('')){
    chunk+=word+'\n';n++
    if(chunk.length>1000000){
     parts.push(enc.encode(chunk));chunk=''
