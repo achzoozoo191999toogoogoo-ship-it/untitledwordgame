@@ -184,7 +184,9 @@ dialog:has(#quickJoin,#dict,#config) .modalHead .icon{display:none}
 #defs .groupIndex,#history .groupIndex{color:#44ff44}
 #defs .senseIndex,#history .senseIndex{color:#eee}
 .senseIndex,.groupIndex{margin-right:3px}
-.sense .tag{margin-right:3px}
+.tag .openAngle,.tag .closeAngle{display:inline-block;width:.46em;font-family:NanumBarunGothic,sans-serif;white-space:nowrap}
+.tag .openAngle{text-align:right}
+.tag .closeAngle{text-align:left}
 .equation{font-family:Consolas,monospace;font-style:italic}
 .sense sup,.sense sub{line-height:0}
 #history .wordClass{font-size:13px;background:#7af;color:#111;border-radius:5px;padding:1px;margin-left:4px}

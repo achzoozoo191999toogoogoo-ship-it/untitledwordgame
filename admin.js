@@ -120,7 +120,7 @@ function checkedRow(row){
  if(typeof word!=='string'||!word||word.length>1500||word!==word.trim()||/[\u0000-\u001f]/.test(word))throw Error('Invalid dictionary word.')
  if(row.length===1)return row
  if(!Array.isArray(tags))return rowFor(...row)
- if(tags.length>64||!Array.isArray(defs)||defs.length>128||defs.some(s=>typeof s!=='string'||s.length>4000))throw Error('Use up to 64 topics and 128 definitions of up to 4,000 characters each.')
+ if(tags.length>64||!Array.isArray(defs)||defs.length>1024||defs.some(s=>typeof s!=='string'||s.length>4000))throw Error('Use up to 64 topics and 1,024 definitions of up to 4,000 characters each.')
  const names=tags.map(t=>rowFor('a',t,'')[1]).filter(Boolean)
  return [word,[...new Set(names)],defs]
 }

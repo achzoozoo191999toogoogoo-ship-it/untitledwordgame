@@ -1,4 +1,4 @@
-import {lex,norm,hasStandard,packOnly,visiblePackWord,dictionaryEntry,wordCount} from './dictionary.js'
+import {lex,norm,hasStandard,packOnly,visiblePackWord,dictionaryEntry,wordCount,expandWord} from './dictionary.js'
 import {esc} from './effects.js'
 import {missions} from './game.js'
 import {packCount,installBiology,packWords} from './biology.js'
@@ -223,10 +223,15 @@ function dictionaryManager(icon){
    if(form.isConnected){options();list()}
   }
  }
- rows.onclick=e=>{
+ rows.onclick=async e=>{
   const b=e.target.closest('[data-idx]')
   if(!b||busy)return
-  editor(dictionaryEntry(page[b.dataset.idx]));note('')
+  const word=page[b.dataset.idx]
+  await run(async()=>{
+   await expandWord(word)
+   if(form.isConnected)editor(dictionaryEntry(word))
+  })
+  if(selected?.word!==word||!form.isConnected)return
   f.topic.focus({preventScroll:true})
   if(matchMedia('(max-width: 720px)').matches)form.scrollIntoView({block:'start'})
  }

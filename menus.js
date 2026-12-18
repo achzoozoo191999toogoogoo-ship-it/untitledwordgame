@@ -1,5 +1,5 @@
-import {has,norm} from './dictionary.js'
-import {meaning} from './meanings.js'
+import {has,norm,expandWord} from './dictionary.js'
+import {meaning} from './meanings.js?v=english-senses'
 import {modes,order,missionRules} from './game.js'
 import {rooms} from './network.js'
 import {esc} from './effects.js'
@@ -57,12 +57,22 @@ export function dictionary(ui,initial=''){
   mark.setAttribute('aria-pressed',String(added))
   mark.title=added?'Remove from wordbook':'Save to wordbook'
  }
- const lookup=()=>{
+ let query=0
+ const lookup=async()=>{
+  const request=++query
   const w=norm(box.value)
   mark.hidden=!has(w)
   defs.innerHTML=has(w)?meaning(w)||esc(w):w?'No matching word.':''
   defs.scrollTop=0
   updateMark(w)
+  const more=has(w)&&expandWord(w)
+  if(!more){defs.removeAttribute('aria-busy');return}
+  defs.setAttribute('aria-busy','true')
+  try{
+   if(await more&&request===query&&form.isConnected)defs.innerHTML=meaning(w)||esc(w)
+  }catch{
+   if(request===query)defs.insertAdjacentHTML('beforeend','<em>Additional definitions unavailable. Search again to retry.</em>')
+  }finally{if(request===query)defs.removeAttribute('aria-busy')}
  }
  mark.onclick=()=>{
   const w=norm(box.value),list=saved()
@@ -70,7 +80,7 @@ export function dictionary(ui,initial=''){
   save(list.includes(w)?list.filter(x=>x!==w):[w,...list])
   updateMark(w)
  }
- box.oninput=()=>{mark.hidden=true;defs.textContent=''}
+ box.oninput=()=>{query++;mark.hidden=true;defs.textContent='';defs.removeAttribute('aria-busy')}
  form.onsubmit=e=>{e.preventDefault();lookup()}
  if(initial){box.value=initial;lookup()}
 }
@@ -80,7 +90,12 @@ export function wordbook(ui){
  const search=$('#wordbook input'),list=$('#savedWords')
  const render=()=>{
   const words=saved().filter(w=>w.includes(norm(search.value)))
-  list.innerHTML=words.map((w,i)=>'<article><div><button class="bookWord" data-open="'+i+'">'+esc(w)+'</button><button class="plain" data-delete="'+i+'" title="Remove from wordbook" aria-label="Remove '+esc(w)+'">'+icon('Trash2')+'</button></div>'+meaning(w)+'</article>').join('')||'<p>'+(search.value?'No matching words.':'No saved words yet.')+'</p>'
+  list.innerHTML=words.map((w,i)=>'<article><div><button class="bookWord" data-open="'+i+'">'+esc(w)+'</button><button class="plain" data-delete="'+i+'" title="Remove from wordbook" aria-label="Remove '+esc(w)+'">'+icon('Trash2')+'</button></div><div class="bookMeaning">'+meaning(w)+'</div></article>').join('')||'<p>'+(search.value?'No matching words.':'No saved words yet.')+'</p>'
+  list.querySelectorAll('.bookMeaning').forEach((row,i)=>{
+   expandWord(words[i])?.then(changed=>{
+    if(changed&&row.isConnected)row.innerHTML=meaning(words[i])
+   }).catch(()=>{})
+  })
   list.onclick=e=>{
    const b=e.target.closest('button')
    if(!b)return

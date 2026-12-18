@@ -1,5 +1,6 @@
 import {inBiology,packSample,packCount,addPlaces,geographyCount,inGeography} from './biology.js'
 import {inChemistry,loadChemistry,chemistryCount,chemistrySample} from './chemistry.js'
+import {inflateSync} from './inflate.js'
 export const norm=s=>s.normalize('NFKC').toLowerCase().replace(/\u00ad/g,'').trim().replace(/\s+/g,' ')
 export const choice=a=>a[Math.floor(Math.random()*a.length)]
 export const range=n=>Array.from({length:n},(_,i)=>i)
@@ -27,8 +28,9 @@ async function loadPlaces(parts){
   addPlaces(text,count)
  }
 }
-export async function load(progress){
+export async function load(progress,{supplements=true}={}){
  const {base,topics,expanded}=await compressed('words')
+ const more=expanded&&supplements?compressed('senses').catch(()=>null):null
  const geography=expanded?await compressed('geography').catch(()=>null):null
  if(geography){
   topics.Geography=geography.words
@@ -48,6 +50,7 @@ export async function load(progress){
  }
  const compounds=chemistry?loadChemistry(chemistry).catch(err=>console.warn('Chemistry expansion unavailable:',err)):null
  const extra=expanded?await compressed('english'):[]
+ const index=await more
  if(!topics.Chemistry.includes('cyclotetradecaheptaene'))topics.Chemistry.push('cyclotetradecaheptaene')
  lex.topics=topics
  progress('Indexing words…')
@@ -55,7 +58,7 @@ export async function load(progress){
   for(const w of words)lex.tags.set(w,lex.tags.has(w)?lex.tags.get(w).concat(name):[name])
  }
  // All English sources share the main index. Topic words are indexed separately.
- for(const [i,list] of [[0,base],[0,extra],[1,lex.tags.keys()]]){
+ for(const [i,list] of [[0,base],[0,extra],[0,index?.words||[]],[1,lex.tags.keys()]]){
   const index=lex.index[i]
   let processed=0
   for(const w of list){
@@ -93,7 +96,61 @@ export async function load(progress){
   await compounds
  }
  lex.chemistryUnavailable=expanded&&!chemistryCount()
+ senseBlocks=index?.parts.flatMap(part=>part.blocks.map(([first,last,start,size])=>({first,last,start,size,part})))||[]
  lex.ready=true
+}
+
+// Keep the new glosses compressed until a word is viewed. Simultaneous requests
+// for the same range share a download, and only a few decoded blocks stay hot.
+let senseBlocks=[]
+const resolved=new Set(),pending=new Map(),decoded=new Map(),decoder=new TextDecoder()
+async function readSenses(block){
+ if(decoded.has(block))return decoded.get(block)
+ const {part,start,size}=block
+ if(!part.data){
+  part.data=fetch(part.file,{signal:AbortSignal.timeout(20000)}).then(async res=>{
+   if(!res.ok)throw Error('Dictionary range unavailable')
+   const data=new Uint8Array(await res.arrayBuffer())
+   if(data.length!==part.bytes)throw Error('Incomplete dictionary range')
+   return data
+  }).catch(err=>{delete part.data;throw err})
+ }
+ const bytes=await part.data
+ if(decoded.has(block))return decoded.get(block)
+ const entries=JSON.parse(decoder.decode(inflateSync(bytes.subarray(start,start+size))))
+ if(decoded.size>=8)decoded.delete(decoded.keys().next().value)
+ decoded.set(block,entries)
+ return entries
+}
+export function expandWord(w){
+ if(resolved.has(w)||!senseBlocks.length)return
+ if(pending.has(w))return pending.get(w)
+ let lo=0,hi=senseBlocks.length
+ while(lo<hi){
+  const mid=(lo+hi)>>>1
+  if(senseBlocks[mid].last<w)lo=mid+1
+  else hi=mid
+ }
+ const block=senseBlocks[lo]
+ if(!block||w<block.first)return
+ const result=readSenses(block).then(entries=>{
+  // A signed admin change can arrive while the range is in flight.
+  if(resolved.has(w)||!has(w))return false
+  resolved.add(w)
+  if(!Object.hasOwn(entries,w))return false
+  const values=entries[w],defs=Object.hasOwn(lex.defs,w)?lex.defs[w].slice():[]
+  lex.classes??=Object.create(null)
+  const codes=Object.hasOwn(lex.classes,w)?lex.classes[w].split(' '):Array(defs.length).fill('-')
+  for(let i=0;i<values.length;i+=2){
+   codes.push(values[i])
+   defs.push(values[i+1])
+  }
+  lex.classes[w]=codes.join(' ')
+  lex.defs[w]=defs
+  return true
+ }).finally(()=>pending.delete(w))
+ pending.set(w,result)
+ return result
 }
 export const hasStandard=w=>lex.base.has(w)||lex.tags.has(w)
 const removed=new Set(),coveredPack=new Set(),usual=new Set(common)
@@ -138,6 +195,7 @@ function membership(w,base,add){
  if(base&&w.length>=3&&w.length<=12)update(lex.targets,w[0])
 }
 export function changeEntry(w,tags,definitions){
+ resolved.add(w)
  const exists=hasStandard(w),base=lex.base.has(w)
  // A topic-only edit keeps the original classification. Never label replacement text by position.
  if(lex.classes&&Object.hasOwn(lex.classes,w)){

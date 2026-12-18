@@ -24,6 +24,7 @@ const themes={...englishThemes,
 }
 const parts={
  n:'Noun',v:'Verb',a:'Adjective',r:'Adverb',vi:'Intransitive verb',vt:'Transitive verb',p:'Pronoun',
+ prop:'Proper noun',prov:'Proverb',contr:'Contraction',
  int:'Interjection',prep:'Preposition',aux:'Auxiliary verb',num:'Numeral',det:'Determiner',conj:'Conjunction',
  art:'Article',part:'Particle',postp:'Postposition',phr:'Phrase',aff:'Affix',bn:'Bound noun',aa:'Auxiliary adjective',end:'Ending'
 }
@@ -31,7 +32,7 @@ const short={a:'adj',r:'adv',p:'pron',int:'interj'}
 const legacyParts=['','n','p','num','part','v','a','det','r','int','aff','bn','aux','aa','end',
  'det n','num det','n r','int n','p r','p int','v a','det int','r int','bn part','num det n','p det']
 const themeName=t=>Object.hasOwn(themes,t)?themes[t]:t
-const tag=t=>'<span class="tag">&lt;'+esc(t)+'&gt;</span>'
+const tag=t=>'<span class="tag"><span class="openAngle">\u3008</span>'+esc(t)+'<span class="closeAngle">\u3009</span></span>'
 
 function badges(types){
  const names=new Set()
@@ -61,7 +62,7 @@ function decode(text,topics){
 function classify(definitions,codes){
  const entries=new Map(),types=[]
  definitions.forEach((body,i)=>{
-  const code=codes[i]?.match(/^([a-z]+)(\d\d)?(?::(\d+))?$/)
+  const code=codes[i]?.match(/^([a-z]+)(\d\d)?(?::(\d+|w\d+|b))?$/)
   const [,pos,domain,entry]=code||[]
   if(pos)types.push(pos)
   const key=code?pos+':'+(entry||0):i
@@ -112,7 +113,7 @@ function describe(w){
  return {html,badges:badges(types)}
 }
 export const meaning=w=>describe(w).html
-export function historyLabel(w){
+export function historyContents(w){
  const data=describe(w)
- return '<article tabindex="0"><strong>'+esc(w)+data.badges+'</strong><div>'+data.html+'</div></article>'
+ return '<strong>'+esc(w)+data.badges+'</strong><div>'+data.html+'</div>'
 }

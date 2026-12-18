@@ -1,15 +1,15 @@
 import icons from './icons.js'
 import * as replay from './replay.js'
 import {audioRate} from './audio.js'
-import {quick,refreshQuick,dictionary,wordbook} from './menus.js?v=word-classes'
-import {historyLabel} from './meanings.js'
+import {quick,refreshQuick,dictionary,wordbook} from './menus.js?v=english-senses'
+import {historyContents} from './meanings.js?v=english-senses'
 import {ranking,syncRank} from './ranking.js'
 import * as admin from './admin.js'
 import * as account from './account.js'
 import {panel,renderRoom,offlineStorage} from './admin-panel.js'
 import * as announcements from './announcements.js'
 import {profileArt,disc,editPicture,myPicture,pictureOK,portrait} from './art.js'
-import {lex,load,norm,range,random,wordCount} from './dictionary.js'
+import {lex,load,norm,range,random,wordCount,expandWord} from './dictionary.js'
 import {Match,valid,modes,order,levels,turns,wordReveals,roundLeft,chain,personal,boards,times,defaults,colors,missions,missionRules} from './game.js'
 import {net,selfID as id,people,rooms} from './network.js'
 import {reset,frame,reveal,fail,esc} from './effects.js'
@@ -443,13 +443,21 @@ function renderHistory(m,p,board){
  if(board||!entries.length){list.replaceChildren();list.dataset.first='';return}
  if(previous===String(entries[0].no))return
  list.dataset.first=entries[0].no
- list.innerHTML=entries.map(e=>historyLabel(e.w)).join('')
- for(const card of list.children)bindHistoryPreview(card)
+ list.innerHTML=entries.map(e=>'<article tabindex="0">'+historyContents(e.w)+'</article>').join('')
+ for(const [i,card] of [...list.children].entries())bindHistoryPreview(card,entries[i].w)
  list.scrollLeft=0
 }
-function bindHistoryPreview(card){
- if(!card.showPopover){card.title=card.innerText;return}
+function bindHistoryPreview(card,w){
  let tip,timer
+ expandWord(w)?.then(changed=>{
+  if(!changed||!card.isConnected)return
+  const open=tip?.matches(':popover-open')
+  card.innerHTML=historyContents(w)
+  tip=null
+  if(open)show()
+  if(!card.showPopover)card.title=card.innerText
+ }).catch(()=>{}) // Keep the built-in preview when the extended range is offline.
+ if(!card.showPopover){card.title=card.innerText;return}
  function show(){
   clearTimeout(timer)
   if(!tip){

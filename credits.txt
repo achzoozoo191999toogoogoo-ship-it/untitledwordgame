@@ -299,7 +299,12 @@ For historical revision histories use the Middle_English or Old_English section 
 https://en.wiktionary.org/ (entry and revision history: https://en.wiktionary.org/wiki/WORD#English)
 english.gz and english-notes.gz: filtered English headwords and selected glosses, normalized, deduplicated and compressed.
 word-classes.gz pairs WordNet lexical categories and Wiktionary parts of speech with the corresponding glosses.
-These three data files are licensed under CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+The senses.gz index and senses-*.bin blocks add English headwords, word classes and definitions
+from the same Wiktionary dump. Spelling and spacing were normalized and duplicate glosses removed.
+These data files are licensed under CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+Additional public-domain Webster's definitions from OPTED v0.03 (Ralph Sutherland):
+https://www.mso.anu.edu.au/~ralph/OPTED/ based on the Project Gutenberg 1913 Webster's Unabridged Dictionary.
+HTML removed; entries and parts of speech normalized, filtered and merged with other sources.
 
 Additional historical headwords and selected glosses from public-domain works in the USA:
 Mayhew and Skeat, A Concise Dictionary of Middle English: https://www.gutenberg.org/ebooks/10625
