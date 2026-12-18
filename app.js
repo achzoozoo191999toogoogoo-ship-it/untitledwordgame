@@ -60,15 +60,16 @@ function headers(){
  $('#shell').className=s?'inroom':'home'
  const adminTab=admin.unlocked()?btn('admin','Admin','adminTab'):''
  if(movie){
-  $('#actions').innerHTML=btn('audio','','navicon mute',isMuted()?'VolumeX':'Volume2',isMuted()?'Enable sound':'Mute sound')+btn('dict','Dictionary','dictTab')+btn('saveReplay','Download','historyTab','Download')+btn('leave','Exit replay','leaveTab')+adminTab
+  $('#actions').innerHTML=btn('audio','','navicon mute',isMuted()?'VolumeX':'Volume2',isMuted()?'Enable sound':'Mute sound')+btn('dict','Dictionary','dictTab')+btn('saveReplay','Download','downloadTab','Download')+btn('leave','Exit replay','leaveTab')+adminTab
   status()
   return
  }
  const room=s?.phase==='waiting',owner=room&&own()
+ const download=(room||s?.phase==='results')&&replay.hasReplay()?btn('saveReplay','Replay','downloadTab','Download','Download replay'):''
  const actions=!s?btn('create','Create room','createTab')+btn('quick','Quick join','quickTab')+btn('book','Wordbook','bookTab')+btn('dict','Dictionary','dictTab')+btn('replays','Replay','historyTab')+btn('rank','Ranking','rankTab'):
   (room?btn('watch',local()?.spec?'Join game':'Spectate','codeTab'):'')+(owner?btn('settings','Room settings','quickTab'):'')+
   btn('dict','Dictionary','dictTab')+(owner?btn('invite','Invite','inviteTab')+btn('add','Add bot','botTab')+btn('start','Start game','startTab'):
-  room&&!local()?.spec?btn('ready',local()?.ready?'Not ready':'Ready','startTab'):'')+btn('leave','Leave','leaveTab')
+  room&&!local()?.spec?btn('ready',local()?.ready?'Not ready':'Ready','startTab'):'')+download+btn('leave','Leave','leaveTab')
  $('#actions').innerHTML=btn('info','','navicon','CircleHelp','Game info')+btn('prefs','','navicon','Wrench','Preferences')+btn('online','','navicon friends','UsersRound','Players')+btn('audio','','navicon mute',isMuted()?'VolumeX':'Volume2',isMuted()?'Enable sound':'Mute sound')+
  actions+adminTab
  status()
@@ -84,6 +85,7 @@ function syncProfile(){
 }
 function changeAccount(profile){
  Object.assign(me,profile)
+ claimTab(Date.now())
  lobby()
  net.announce()
  syncProfile()
@@ -228,7 +230,6 @@ const modeSamples={
 function settings(){
  if(s&&(!own()||s.phase!=='waiting'))return
  const v=s?.cfg||defaults
- const lengths=lex.ready?Object.keys(lex.roundWords).map(Number).filter(n=>lex.roundWords[n].length):range(10).map(i=>i+1)
  popup(s?'Room settings':'Create room','<form id="config">'+
  '<label class="modeRow">Room name<input name="title" maxlength="42" required value="'+esc(v.title)+'"></label>'+
  '<label class="modeRow">Password<input name="lock" type="password" autocomplete="new-password" maxlength="32" placeholder="Optional" value="'+esc(secret)+'"></label>'+
@@ -237,7 +238,7 @@ function settings(){
  '<div id="modeSample"></div>'+
  '<fieldset id="topics"><legend>Topics</legend>'+Object.keys(lex.topics).sort().map(t=>'<label><input type="checkbox" name="topics" value="'+esc(t)+'" '+(v.topics.includes(t)?'checked':'')+'>'+esc(t)+'</label>').join('')+'</fieldset>'+
  '<label class="modeRow" id="quiz">Quiz topic<select name="quiz">'+[['elements','Chemical element symbols'],['roman','Roman numerals'],['squares','Square numbers']].map(([k,l])=>option(k,l,v.quiz)).join('')+'</select></label>'+
- '<label class="modeRow">Rounds<select name="rounds">'+lengths.map(n=>option(n,n,v.rounds)).join('')+'</select></label>'+
+ '<label class="modeRow">Rounds<input name="rounds" type="number" inputmode="numeric" min="1" max="'+Number.MAX_SAFE_INTEGER+'" step="1" required value="'+v.rounds+'"></label>'+
  '<label class="modeRow">Round time<select name="time">'+times.map(t=>option(t,t+'s',v.time,'style="color:'+(tints[t]||'#222')+'"')).join('')+'</select></label>'+
  '<div class="modeRow" role="group" aria-labelledby="rulesLabel"><span id="rulesLabel">Special rules</span><div class="checks">'+missionRules.map(([k,l])=>'<label><input type="checkbox" name="'+k+'" '+(v[k]?'checked':'')+'>'+l+'</label>').join('')+'</div></div>'+
  '<div id="warning" role="alert"></div><div class="dialogActions"><button type="submit">'+(s?'Save':'Create')+'</button></div></form>')
@@ -303,7 +304,7 @@ function waiting(){
    (p.spec&&!bot?'':team)+(other&&bot?'<select aria-label="Bot difficulty" data-bot="'+esc(p.id)+'">'+levels.map((l,n)=>option(n,l,p.bot)).join('')+'</select>':'')+
    (other&&!bot?btn('transfer:'+p.id,'Make owner'):'')+(other?btn('remove:'+p.id,'','plain','X','Remove player'):'')+
    '</div><div class="seatName">'+(bot?icon('Bot'):lvl(p))+'<strong>'+esc(p.name)+'</strong></div></div>'
- }).join('')+(replay.hasReplay()?btn('saveReplay','Replay','','Download','Download replay'):'')+'</div>'
+ }).join('')+'</div>'
 }
 function renderPlayers(m){
  const list=$('#players'),players=devFirst(s.players.filter(p=>!p.spec))
@@ -381,7 +382,13 @@ function stage(){
  const round=$('#round')
  if(round.dataset.step!==String(s.round)){
   round.dataset.step=s.round
-  round.innerHTML=[...s.header].map((l,i)=>i===s.round-1?'<strong>'+esc(l)+'</strong>':'<span>'+esc(l)+'</span>').join('')
+  // Keep the current round in view without building an element for every round of a long game.
+  const count=Math.min(81,s.cfg.rounds)
+  const start=Math.max(0,Math.min(s.round-41,s.cfg.rounds-count))
+  round.innerHTML=range(count).map(i=>{
+   const n=start+i+1,label=s.header?esc(s.header[n-1]):n
+   return n===s.round?'<strong>'+label+'</strong>':'<span>'+label+'</span>'
+  }).join('')
   const focus=round.querySelector('strong')
   if(focus)round.scrollLeft=focus.offsetLeft+focus.offsetWidth/2-round.clientWidth/2
  }
@@ -516,7 +523,6 @@ function results(){
  }
  main.innerHTML='<h2>'+icon('Trophy')+' Game results</h2>'+totals+players.map((p,i)=>'<div class="row"><b>#'+(i+1)+'</b>'+lvl(p)+'<strong>'+esc(p.name)+'</strong>+'+p.points+' XP</div>').join('')
  if(movie)return
- if(replay.hasReplay())main.insertAdjacentHTML('afterbegin','<div class="resultTools">'+btn('saveReplay','Download replay','blue','Download')+'</div>')
  const seat=local()
  if(seat&&!seat.spec&&localStorage[account.profileKey('uwgLastGame')]!==s.game){
   const xpKey=account.profileKey('uwgXP'),gamesKey=account.profileKey('uwgGames')
@@ -701,8 +707,14 @@ function remove(who){
  game.emit('settings')
 }
 function offerWords(to){
- const packet=admin.snapshot()
- if(packet)net.send(to,{type:'words',packet})
+ const version=admin.wordVersion()
+ if(version)net.send(to,{type:'wordVersion',version})
+}
+let lastWordCheck=0
+function checkWords(version){
+ if(!Number.isSafeInteger(version)||version<=admin.wordVersion()||Date.now()-lastWordCheck<1500)return
+ lastWordCheck=Date.now()
+ admin.refreshWords().catch(()=>{})
 }
 function authChanged(){
  if(!s)return lobby()
@@ -830,7 +842,7 @@ function receive(from,d){
    if(s?.phase==='waiting')waiting()
    return
   }
-  if(d.type==='words')return admin.acceptWords(d.packet)
+  if(d.type==='wordVersion')return checkWords(d.version)
   if(d.type==='exit'){leave();status('Room closed.');return}
   if(d.type==='deny'){leave();status(d.reason);return}
   if(d.type==='line'&&s){
@@ -882,7 +894,7 @@ function receive(from,d){
  if(d.type==='team'&&s.phase==='waiting'&&teams.includes(d.team)&&!p.spec){
   p.team=d.team;p.ready=false;return game.emit('settings')
  }
- if(d.type==='words')return admin.acceptWords(d.packet)
+ if(d.type==='wordVersion')return checkWords(d.version)
  if(d.type==='admin')return moderate(p,d.packet)
  if(d.type==='lockAdmin'){p.gm=false;game.emit('settings');return}
  if(d.type==='leave')return remove(from)
@@ -994,9 +1006,8 @@ const actions={
  start:()=>{
   if(!game||s.phase!=='waiting')return
   if(pendingOwner||tickets.size)return status('Waiting for the ownership transfer.')
-  if(!lex.ready)return status('Still indexing the dictionary.')
+  if(!ready)return status('Still indexing the dictionary.')
   if(s.players.some(p=>p.id!==id&&!p.spec&&p.bot==null&&!p.ready))return status('Waiting for players to ready up.')
-  if(!lex.roundWords[s.cfg.rounds]?.length)return status('Choose a round count with available words.')
   if(!game.start(Date.now(),introDurations()))status('At least 2 active players required.')
  },
  ready:()=>send({type:'ready'}),watch:()=>send({type:'spectate'}),
@@ -1062,6 +1073,39 @@ $('#entry').onsubmit=e=>{
   }else send({type:'submit',text,clue})
  }
 }
+// Local tabs hand off immediately. The account service covers other browser profiles.
+let tabKey,disconnected=false,checking=false
+function disconnectTab(){
+ if(disconnected)return
+ disconnected=true
+ leave()
+ location.replace('disconnected.html')
+}
+function claimTab(start){
+ const key=account.profileKey('uwgActiveTab')
+ if(key===tabKey)return
+ tabKey=key
+ const previous=Number(localStorage[key]?.split(':')[0])
+ if(previous>start)return disconnectTab()
+ localStorage[key]=start+':'+id
+}
+function checkTab(){
+ if(disconnected)return
+ const current=localStorage[tabKey]
+ if(current&&!current.endsWith(':'+id))disconnectTab()
+}
+async function checkConnection(){
+ checkTab()
+ if(disconnected||checking||!account.signedIn())return
+ checking=true
+ try{if(!await account.stillActive(id))disconnectTab()}
+ catch{} // A temporary network error is not a second login.
+ finally{checking=false}
+}
+addEventListener('storage',e=>{if(e.key===tabKey)checkTab()})
+addEventListener('pageshow',e=>{if(e.persisted)checkConnection()})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkConnection()})
+setInterval(checkConnection,20000)
 net.start(()=>({...me,owner:account.owner(),hostedRoom:game?.s.num}),receive,()=>{
  if(!s){list();if(!errorTimer)status()}
  else if(game&&[...people].some(([key,p])=>p.hostedRoom===s.num&&key<id)){
@@ -1070,6 +1114,7 @@ net.start(()=>({...me,owner:account.owner(),hostedRoom:game?.s.num}),receive,()=
   game.emit('settings')
  }
 },who=>{if(game)remove(who);else if(net.host===who){leave();status('Room owner disconnected.')}})
+claimTab(performance.timeOrigin)
 lobby()
 setInterval(()=>game?.tick(),25)
 requestAnimationFrame(animate)
@@ -1086,6 +1131,7 @@ if(location.hash==='#ranking')ranking(ui,me)
 const roomLink=new URLSearchParams(location.hash.slice(1)).get('room')
 if(roomLink){history.replaceState(null,'',location.pathname);code(roomLink)}
 load(msg=>loading.firstChild.textContent=msg).then(async()=>{
+ loading.firstChild.textContent='Updating dictionary…'
  await admin.startWords(()=>{
   if(game){
    for(const p of s.players)if(p.id!==id&&p.bot==null)offerWords(p.id)

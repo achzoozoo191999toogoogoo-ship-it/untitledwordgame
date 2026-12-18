@@ -50,6 +50,7 @@ nav [data-act=watch]{background:#d19dff}
 .inviteTab{background:#9fe669}
 .botTab{background:#fff6ab}
 .startTab{background:#ffb576}
+.downloadTab{background:#83e2f5}
 .home #status,.inroom #profile{display:none}
 .home #status.toast{display:flex;position:absolute;top:50%;z-index:5;left:50%;transform:translateX(-50%);background:#222;color:#fff;border:0;padding:9px 16px;border-radius:6px}
 .inroom #status{display:flex;justify-content:space-between;margin:5px 6px 2px;background:#ddd;border:none;border-radius:6px;font-size:15px;height:24px;color:#242424;padding:0 7px;white-space:nowrap;overflow:hidden}
@@ -132,14 +133,13 @@ footer{background:white}
 .room.playing{background:linear-gradient(120deg,#a6a6a6,#939393);color:#161616;opacity:1}
 .room.playing:after{content:"Play";color:#ffffff20}
 .room.playing:before{opacity:.19}
-#round{position:relative;justify-content:safe center;overflow:hidden;max-width:100%;margin-inline:auto;scrollbar-width:none}
+#round{position:relative;justify-content:safe center;overflow:hidden;width:min(470px,100%);max-width:100%;margin-inline:auto;scrollbar-width:none}
 #round>*{flex:none}
 #library{display:flex;flex-wrap:wrap;gap:8px}
 #library article,#library p{width:100%;overflow-wrap:anywhere}
 #library article{padding:10px 0 16px;margin-bottom:8px;border-bottom:1px solid #ccd2d8}
 #library small{display:block;margin:4px 0 14px}
-#library article div,.resultTools{display:flex;gap:8px}
-.resultTools{float:right}
+#library article div{display:flex;gap:8px}
 #library [role=alert]{color:#a52828}
 #transport{display:flex;align-items:center;gap:5px;background:#fff;border:1px solid #aaa;padding:2px 7px;border-radius:8px}
 #transport output{font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
@@ -156,7 +156,6 @@ footer{background:white}
  #transport button{width:26px}
  #transport output{font-size:12px}
  #transport select{font-size:14px}
- .resultTools{float:none;margin-bottom:6px}
 }
 .room:disabled{cursor:default}
 dialog:has(#quickJoin,#dict,#config){background:#eee;color:#151515;border:1px solid #bbb;border-bottom-color:#333;padding:7px;width:min(540px,96%);border-radius:13px;box-shadow:0 1px 1px #0002;font-size:16px}
@@ -275,7 +274,6 @@ dialog:has(#botSettings){width:min(390px,94%)}
 .seatTools .plain{background:none;border:none}
 .seatName{grid-column:1/-1;display:flex;gap:4px;align-items:center;min-width:0;width:100%;font-size:19px}
 .seatName strong{min-width:0;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
-.seats>[data-act=saveReplay]{align-self:start;justify-self:start}
 .stage{background:transparent;isolation:isolate;overflow-x:hidden;overflow-y:auto;padding-inline:16px;scrollbar-width:thin}
 .stage.entering{overflow:hidden}
 .roomExit{position:absolute;inset:0;z-index:2;background:#eee;pointer-events:none}
@@ -481,8 +479,13 @@ dialog:has(#botSettings){width:min(390px,94%)}
  #shell.inroom:has(.roomBoard) nav button.quickTab{grid-column:span 6}
  #shell.inroom:has(.roomBoard) nav button.adminTab{grid-column:span 4}
  #shell.inroom:has(.roomBoard) nav button.leaveTab{grid-row:2;grid-column:16/21}
- #shell.inroom:has(.roomBoard) nav:has(.quickTab):not(:has(.adminTab)) :is(.inviteTab,.botTab,.startTab,.leaveTab){grid-column:span 6;grid-row:auto}
+ #shell.inroom:has(.roomBoard) nav:has(.quickTab):not(:has(.adminTab,.downloadTab)) :is(.inviteTab,.botTab,.startTab,.leaveTab){grid-column:span 6;grid-row:auto}
  #shell.inroom:has(.roomBoard) nav:not(:has(.quickTab)) button:not(.navicon){grid-column:span 8}
+ .downloadTab .icon{display:none}
+ #shell.inroom:has(.roomBoard) nav:has(.downloadTab) button:is(.inviteTab,.botTab,.startTab,.downloadTab,.leaveTab,.adminTab){grid-column:span 4;grid-row:2}
+ #shell.inroom:has(.roomBoard) nav:has(.downloadTab):has(.quickTab):not(:has(.adminTab)) button:is(.botTab,.startTab,.downloadTab,.leaveTab){grid-column:span 5}
+ #shell.inroom:has(.roomBoard) nav:has(.downloadTab):not(:has(.quickTab)) button:is(.startTab,.downloadTab,.leaveTab,.adminTab){grid-column:span 6}
+ #shell.inroom:has(.roomBoard) nav:has(.downloadTab):not(:has(.quickTab,.adminTab)) button:is(.startTab,.downloadTab,.leaveTab){grid-column:span 8}
 }
 @media(max-width:359px){
  #shell.inroom:has(.roomBoard) nav button:not(.navicon){font-size:12px}

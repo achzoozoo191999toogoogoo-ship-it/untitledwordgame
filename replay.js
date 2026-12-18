@@ -76,7 +76,8 @@ export function validate(file){
  const c=file.cfg
  check(text(c.mode,50)&&Object.hasOwn(modes,c.mode)&&text(c.title,60)&&Number.isInteger(c.time)&&c.time>0&&c.time<=300)
  check(Number.isInteger(c.capacity)&&c.capacity>=2&&c.capacity<=10)
- check(text(file.header,1500)&&/^[a-z]+$/.test(file.header)&&c.rounds===file.header.length)
+ check(Number.isSafeInteger(c.rounds)&&c.rounds>0)
+ check(file.header===''||(text(file.header,1500)&&/^[a-z]+$/.test(file.header)&&c.rounds===file.header.length))
  check(Array.isArray(file.events)&&file.events.length>2&&file.events.length<=500000)
  check(file.events[0][0]===0&&file.events[0][1].type==='GameStart'&&file.events.at(-1)[1].type==='results')
  let last=0,phase,board,strokes=0
@@ -119,7 +120,8 @@ export function validate(file){
   check(['start','intro','play','over','results'].includes(phase))
   if(phase==='play'){
    check(Number.isInteger(state.round)&&state.round>=1&&state.round<=c.rounds)
-   check(state.letter===file.header[state.round-1]&&text(state.req)&&text(state.prompt)&&text(state.letters))
+   check(file.header?state.letter===file.header[state.round-1]:text(state.letter,1)&&/^[a-z]$/.test(state.letter))
+   check(text(state.req)&&text(state.prompt)&&text(state.letters))
   }
   if(phase==='play'&&['calculation_crossword','panel_flip'].includes(c.mode))check(board)
  }

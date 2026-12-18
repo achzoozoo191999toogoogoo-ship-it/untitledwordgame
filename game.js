@@ -21,8 +21,7 @@ export const seconds=t=>(150-14*segment(t))/10
 const alphabet='abcdefghijklmnopqrstuvwxyz'
 function initialMission(cfg){
  if(!cfg.mission)return ''
- const pool=cfg.double?'jqxz':alphabet
- return cfg.multi?shuffle([...pool]).slice(0,3):choice(pool)
+ return cfg.multi?shuffle([...alphabet]).slice(0,3):choice(alphabet)
 }
 function claimMission(s,word){
  const slots=[...missions(s.mission)]
@@ -32,8 +31,7 @@ function claimMission(s,word){
   if(!count)continue
   hits+=count
   if(!s.cfg.fixed){
-   const pool=s.cfg.double?'jqxz':alphabet
-   slots[i]=choice([...pool].filter(c=>!slots.includes(c)))
+   slots[i]=choice([...alphabet].filter(c=>!slots.includes(c)))
   }
  }
  if(hits&&!s.cfg.fixed)s.mission=slots.length===1?slots[0]:slots
@@ -81,10 +79,10 @@ export class Match {
  start(t=Date.now(),durations={game:2532,round:2428}){
   let s=this.s
   if(s.phase!=='waiting'||s.players.filter(p=>!p.spec).length<2||!lex.ready)return false
+  if(!Number.isSafeInteger(s.cfg.rounds)||s.cfg.rounds<1)return false
   const headers=lex.roundWords[s.cfg.rounds]
-  if(!headers?.length)return false
   s.players.forEach((p,i)=>Object.assign(p,{points:0,color:colors[i],lost:false,wpm:0,done:0}))
-  s.header=choice(headers)
+  s.header=headers?.length?choice(headers):''
   s.game=crypto.randomUUID()
   this.durations=durations
   s.phase='start';s.until=t+durations.game;s.round=0;s.history=[];s.chain=0;s.mission='';s.turn=null
@@ -96,7 +94,7 @@ export class Match {
   // Capture the timeout before resetting the previous round's turn and loss flags.
   this.nextStarter=s.players.find(p=>p.id===s.turn&&p.lost)?.id
   s.round++
-  const letter=s.header[s.round-1]
+  const letter=s.header[s.round-1]||choice(alphabet)
   const mission=s.cfg.fixed&&s.round>1?s.mission:initialMission(s.cfg)
   Object.assign(s,{phase:'intro',until:t+this.durations.round,req:letter,letter,history:[],chain:0,example:'',last:null,turn:null,artist:null,topic:null,board:null,hold:0,prompt:'',letters:'',strokes:[],mission})
   this.used=new Set();this.own=new Map();this.due=new Map();this.answers=new Map();this.answer=null

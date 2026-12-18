@@ -1,5 +1,5 @@
 import {lex,norm,has,hasStandard} from './dictionary.js'
-import {restoreBiology,installBiology} from './biology.js'
+import {restoreBiology} from './biology.js'
 import {localData} from './storage.js'
 
 const publicKey='MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEBuSXyBZuCslFLaCBnwRR+7XCuIPFLO3RSdXPPL5Tj5p6PXjJMXJw0iO3YwnKml9z4pgq/5mo3sOGq0SM6q34Iw=='
@@ -65,6 +65,7 @@ export async function unlock(file,remember,profile){
  }catch{} // Still allow this tab to use a verified key in private browsing.
  if(attempt!==revision)throw Error('Admin access changed. Try again.')
  signer=key
+ if(loaded&&pendingLegacy.size)refreshWords().catch(()=>{})
  return saved
 }
 export async function ownerCertificate(identity,file){
@@ -98,129 +99,211 @@ export async function checkCommand(packet,room,player){
  return cmd
 }
 
-const storageKey='uwgSignedWords1'
-const maxSize=300000
-let version=0,latest=null,loaded=false,onChange
-let custom=new Map()
-export const entries=()=>Array.from(custom.values())
-export const snapshot=()=>latest
-const lists=new Map()
-function append(list,word){
- if(!lists.has(list))lists.set(list,list.length)
- list.push(word)
+const endpoint='https://uwg-rankings.russet-sugar-9640.chatgpt.site/dictionary'
+const live=location.origin==='https://fleroxatin.github.io'
+const cachePrefix='uwg-dictionary-v2:'
+const additions=new Map(),pendingLegacy=new Map(),tails=new Map()
+let version=0,loaded=false,queue=Promise.resolve(),notify
+export const entries=()=>Array.from(additions.values())
+export const wordVersion=()=>version
+export const pendingWords=()=>pendingLegacy.size
+const validWord=w=>typeof w==='string'&&w.length<=1500&&/^[a-z0-9]+(?: [a-z0-9]+)*$/.test(w)
+function rowFor(word,topic,definition){
+ if(!validWord(word))throw Error('Use English letters, numbers and spaces only (up to 1,500 characters).')
+ if(typeof topic!=='string'||topic.length>48||/[<>\u0000-\u001f]/.test(topic)||Object.hasOwn(Object.prototype,topic))throw Error('Invalid topic.')
+ if(typeof definition!=='string'||definition.length>500)throw Error('Definition is too long.')
+ const tag=norm(topic)
+ return [word,['','custom','extra words'].includes(tag)?'':tag==='plants'?'Biology':topic.trim(),definition]
 }
-const validWord=word=>word.length<=1500&&/^[a-z0-9]+(?: [a-z0-9]+)*$/.test(word)
-function validate(rows,restoring=false){
- const next=new Map()
- for(const {word,topic,definition} of rows){
-  if(typeof word!=='string'||norm(word)!==word||!validWord(word))throw Error('Use English letters, numbers and spaces only (up to 1,500 characters).')
-  if(typeof topic!=='string'||!topic.trim()||topic.length>48||/[<>\u0000-\u001f]/.test(topic)||Object.hasOwn(Object.prototype,topic))throw Error('Invalid topic.')
-  if(typeof definition!=='string'||definition.length>500)throw Error('Definition is too long.')
-  if(!custom.has(word)&&has(word)){
-   if(restoring)continue
-   throw Error(word+' is already in the built-in dictionary.')
+function append(list,w){
+ if(!tails.has(list))tails.set(list,list.length)
+ list.push(w)
+}
+// All published words enter the same main indexes, even when they also have a topic.
+function indexWord({word:w,topic,definition}){
+ lex.base.add(w)
+ append(lex.keys,w)
+ if(topic){
+  append(lex.topics[topic]??=[],w)
+  lex.tags.set(w,[topic])
+ }
+ if(definition)lex.defs[w]=[definition]
+ if(w.includes(' '))return
+ const first=w[0],last='-'+w.at(-1),index=lex.index[0]
+ append(index[first]??=[],w)
+ append(index[last]??=[],w)
+ if(/^[a-z]+$/.test(w)){
+  append(lex.roundWords[w.length]??=[],w)
+  if(w.length>=3&&w.length<=12)append(lex.targets[first]??=[],w)
+ }
+}
+function merge(rows){
+ // Pure inserts append in place. Only an edit or deletion rebuilds the added tails.
+ const rebuild=rows.some(([w])=>additions.has(w))
+ if(rebuild){
+  for(const [list,length] of tails)list.length=length
+  tails.clear()
+  for(const {word,topic,definition} of additions.values()){
+   lex.base.delete(word)
+   lex.tags.delete(word)
+   if(definition)delete lex.defs[word]
+   if(topic&&!lex.topics[topic]?.length)delete lex.topics[topic]
   }
-  next.set(word,{word,topic:norm(topic)==='plants'?'Biology':topic,definition})
  }
- return next
+ for(const [word,topic,definition] of rows){
+  pendingLegacy.delete(word)
+  if(hasStandard(word))continue
+  if(topic===undefined){additions.delete(word);continue}
+  const entry={word,topic,definition}
+  additions.set(word,entry)
+  if(!rebuild)indexWord(entry)
+ }
+ if(rebuild)for(const entry of additions.values())indexWord(entry)
 }
-// Only remove the tails we appended; never rebuild the large bundled indexes.
-function install(next){
- for(const [list,length] of lists)list.length=length
- lists.clear()
- for(const {word,topic,definition} of custom.values()){
-  if(norm(topic)==='extra words')lex.base.delete(word)
-  lex.tags.delete(word)
-  if(definition)delete lex.defs[word]
-  if(!lex.topics[topic]?.length)delete lex.topics[topic]
- }
- custom=next
- for(const {word,topic,definition} of custom.values()){
-  append(lex.keys,word)
-  const main=norm(topic)==='extra words'
-  if(main)lex.base.add(word)
-  else{
-   append(lex.topics[topic]??=[],word)
-   lex.tags.set(word,[topic])
-  }
-  if(definition)lex.defs[word]=[definition]
-  if(word.includes(' '))continue
-  const first=word[0],index=lex.index[main?0:1]
-  append(index[first]??=[],word)
-  append(index['-'+word.at(-1)]??=[],word)
-  if(/^[a-z]+$/.test(word))append(lex.roundWords[word.length]??=[],word)
-  if(/^[a-z]{3,12}$/.test(word))append(lex.targets[first]??=[],word)
- }
+function serial(task){
+ const run=queue.then(task)
+ queue=run.catch(()=>{})
+ return run
 }
-function apply(packet,data,next,editing){
- if(data.version<=version)return false
- try{localStorage.setItem(storageKey,JSON.stringify(packet))}
- catch{if(editing)throw Error('Browser storage is full.')}
- latest=packet
+async function applyPacket(packet,cache){
+ const data=await verify(packet,131072)
+ if(data?.kind!=='uwg-dictionary-v2'||data.version!==version+1||!Array.isArray(data.rows))throw Error('Invalid dictionary update.')
+ const rows=data.rows.map(row=>row.length===1&&validWord(row[0])?row:rowFor(...row))
+ merge(rows)
  version=data.version
- if(loaded)install(next)
- onChange?.()
- return true
+ if(cache)await localData(cachePrefix+version,packet).catch(()=>{})
+}
+async function request(packet){
+ const res=await fetch(endpoint+(packet?'':'?after='+version),{
+  method:packet?'POST':'GET',body:packet?JSON.stringify(packet):undefined,
+  cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(10000)
+ })
+ if(res.status===409)throw Error('Dictionary changed. Refresh and retry.')
+ if(!res.ok)throw Error('Dictionary service unavailable. Please retry.')
+ return res.json()
+}
+async function pull(){
+ if(!live)return
+ let more
+ do{
+  const page=await request()
+  for(const packet of page.packets)await applyPacket(packet,true)
+  more=page.more&&page.packets.length
+ }while(more)
+}
+// Bound each signed transfer, not the size of the dictionary.
+async function publish(rows,progress){
+ let batch=[],size=0,added=0
+ async function flush(){
+  if(!batch.length)return
+  const packet=await sign({kind:'uwg-dictionary-v2',version:version+1,rows:batch})
+  if(live){
+   const result=await request(packet)
+   if(result.version!==version+1)throw Error('Unexpected dictionary revision.')
+  }
+  await applyPacket(packet,true)
+  added+=batch.length
+  progress?.(added)
+  batch=[];size=0
+ }
+ try{
+  for(const row of rows){
+   const len=JSON.stringify(row).length+1
+   if(size+len>125000)await flush()
+   batch.push(row);size+=len
+  }
+  await flush()
+ }catch(err){
+  if(added)throw Error(added.toLocaleString('en-US')+' saved before the interruption. Retry to continue. '+err.message)
+  throw err
+ }
+}
+async function updateWords(task){
+ return serial(async()=>{
+  const old=version
+  try{
+   await pull()
+   if(unlocked()&&pendingLegacy.size)await publish(pendingLegacy.values())
+   if(task)return await task()
+  }finally{if(version!==old)notify?.(version)}
+ })
+}
+export function refreshWords(){
+ if(!loaded)return Promise.resolve()
+ return updateWords()
+}
+export async function editWords(words,topic,definition,remove=false){
+ if(!unlocked())throw Error('Admin access required.')
+ if(!loaded)throw Error('Dictionary is still loading.')
+ if(!words.length)throw Error('Enter at least one word.')
+ return updateWords(async()=>{
+  const rows=[...new Set(words)].map(word=>{
+   if(!additions.has(word)&&(remove||has(word)))throw Error(word+' is already in the original dictionary.')
+   return remove?[word]:rowFor(word,topic,definition)
+  })
+  await publish(rows)
+ })
 }
 export async function importWords(file,topic,progress){
  if(!unlocked())throw Error('Admin access required.')
  if(!loaded)throw Error('Dictionary is still loading.')
  if(!/\.uwgdxe$/i.test(file.name))throw Error('Choose a .uwgdxe file.')
- if(file.size>2*1024*1024){
-  if(norm(topic)!=='biology')throw Error('For a large Biology pack, choose the Biology topic.')
-  return {...await installBiology(file,hasStandard,progress),invalid:0,local:true}
- }
- let content
- try{content=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())}
- catch{throw Error('Cannot read file. Use UTF-8 plain text.')}
- const words=new Set()
- let duplicates=0,invalid=0,firstInvalid=0,line=0
- for(const raw of content.split(/\r\n?|\n/)){
-  line++
-  const word=norm(raw)
-  if(!word)continue
-  if(!validWord(word)){invalid++;firstInvalid||=line;continue}
-  if(words.has(word)||has(word)){duplicates++;continue}
-  words.add(word)
- }
- if(!words.size&&!duplicates&&!invalid)throw Error('The file contains no words.')
- // Sign and install once, so a rejected upload never leaves a partial dictionary.
- if(words.size)await editWords([...words],topic,'')
- return {added:words.size,duplicates,invalid,firstInvalid}
-}
-export async function editWords(words,topic,definition,remove=false){
- if(!loaded)throw Error('Dictionary is still loading.')
- const next=new Map(custom)
- if(!words.length)throw Error('Enter at least one word.')
- for(const word of words){
-  if(remove)next.delete(word)
-  else next.set(word,{word,topic,definition})
- }
- const data={kind:'dictionary',version:Math.max(Date.now(),version+1),rows:Array.from(next.values())}
- if(JSON.stringify(data).length>maxSize)throw Error('Custom dictionary is full.')
- const checked=validate(data.rows)
- const packet=await sign(data)
- if(!apply(packet,data,checked,true))throw Error('Dictionary changed. Please retry.')
-}
-export async function acceptWords(packet){
- if(!packet||packet.signature===latest?.signature)return
- const data=await verify(packet,maxSize)
- if(data?.kind!=='dictionary'||!Number.isSafeInteger(data.version)||data.version<=version||!Array.isArray(data.rows))return
- let next
- try{if(loaded)next=validate(data.rows,true)}catch{return}
- apply(packet,data,next,false)
+ return updateWords(async()=>{
+  const seen=new Set()
+  let added=0,duplicates=0,invalid=0,firstInvalid=0,line=0,tail=''
+  function* rows(){for(const w of seen)yield rowFor(w,topic,'')}
+  const reader=file.stream().pipeThrough(new TextDecoderStream('utf-8',{fatal:true})).getReader()
+  try{
+   while(true){
+    const {done,value}=await reader.read()
+    const lines=(tail+(value||'')).split('\n')
+    if(!done)tail=lines.pop()
+    for(const raw of lines){
+     line++
+     const word=norm(raw)
+     if(!word)continue
+     if(!validWord(word)){invalid++;firstInvalid||=line;continue}
+     if(seen.has(word)||hasStandard(word)){duplicates++;continue}
+     seen.add(word)
+    }
+    if(seen.size&&(done||seen.size>=10000)){
+     await publish(rows(),n=>progress?.(added+n))
+     added+=seen.size
+     seen.clear()
+    }
+    if(done)break
+   }
+  }catch(err){
+   if(added)throw Error('Earlier batches were saved. Reimport to skip duplicates. '+err.message)
+   throw err
+  }finally{await reader.cancel().catch(()=>{})}
+  if(!added&&!duplicates&&!invalid)throw Error('The file contains no words.')
+  return {added,duplicates,invalid,firstInvalid}
+ })
 }
 export async function startWords(change){
- loaded=true
- if(latest)install(validate(JSON.parse(latest.payload).rows,true))
- onChange=change
- addEventListener('storage',e=>{
-  if(e.key===storageKey&&e.newValue){
-   try{acceptWords(JSON.parse(e.newValue))}catch{}
+ notify=change
+ // Read the old signed snapshots without deleting the user's original backup.
+ let local
+ try{local=JSON.parse(localStorage.uwgSignedWords1)}catch{}
+ const legacy=await verify(local,Infinity)
+ if(legacy?.kind==='dictionary'&&Array.isArray(legacy.rows)){
+  const rows=legacy.rows.filter(r=>!hasStandard(r.word)).map(r=>rowFor(r.word,r.topic,r.definition))
+  merge(rows)
+  for(const item of additions.values())pendingLegacy.set(item.word,[item.word,item.topic,item.definition])
+ }
+ try{
+  while(true){
+   const packet=await localData(cachePrefix+(version+1))
+   if(!packet)break
+   await applyPacket(packet,false)
   }
- })
- try{await acceptWords(JSON.parse(localStorage.getItem(storageKey)))}catch{}
+ }catch{} // Re-fetch missing or invalid cache entries from the verified feed.
+ try{await updateWords()}catch(err){console.warn('Dictionary update pending:',err.message)}
  try{await restoreBiology()}catch(err){console.warn('Biology pack unavailable',err)}
- change()
- fetch('uwg-words.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(acceptWords).catch(()=>{})
+ loaded=true
+ const refresh=()=>{if(!document.hidden)refreshWords().catch(()=>{})}
+ addEventListener('online',refresh)
+ document.addEventListener('visibilitychange',refresh)
+ if(live)setInterval(refresh,60000)
 }

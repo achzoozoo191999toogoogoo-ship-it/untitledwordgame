@@ -1,10 +1,10 @@
-import {lex,norm} from './dictionary.js'
+import {lex,norm,hasStandard} from './dictionary.js'
 import {esc} from './effects.js'
 import {missions} from './game.js'
 import {packCount,installBiology} from './biology.js'
 import {announcementEditor} from './announcements.js'
 import {profileKey} from './account.js'
-import {unlocked,unlock,lock,entries,editWords,importWords,snapshot} from './admin.js'
+import {unlocked,unlock,lock,entries,editWords,importWords,pendingWords,refreshWords} from './admin.js'
 
 const $=sel=>document.querySelector('#admin '+sel)
 const tool=(key,icon,title)=>'<button type="button" class="plain" data-tool="'+key+'" title="'+esc(title)+'" aria-label="'+esc(title)+'">'+icon+'</button>'
@@ -54,16 +54,16 @@ export function panel({popup,icon,room,self,authChanged,issue},section='words'){
  }
  const topics=Object.keys(lex.topics).sort().map(t=>'<option value="'+esc(t)+'"></option>').join('')
  $('#adminBody').innerHTML='<form id="wordEditor">'+
-  '<label>Words (one per line)<textarea name="words" rows="3" required maxlength="100000" spellcheck="false"></textarea></label>'+
-  '<label>Topic<input name="topic" required list="wordTopics" maxlength="48" value="Custom" autocomplete="off"><datalist id="wordTopics">'+topics+'</datalist></label>'+
+  '<label>Words (one per line)<textarea name="words" rows="3" required spellcheck="false"></textarea></label>'+
+  '<label>Topic (optional)<input name="topic" list="wordTopics" maxlength="48" placeholder="Main dictionary" autocomplete="off"><datalist id="wordTopics">'+topics+'</datalist></label>'+
   '<label>Definition (optional)<input name="definition" maxlength="500"></label>'+
-  '<div class="adminNav"><button class="green" type="submit">Save words</button>'+action('cancel','Cancel')+
+  '<div class="adminNav"><button class="green" type="submit">Publish words</button>'+action('cancel','Cancel')+
   '<button type="button" id="importWords">'+icon('Upload')+'Import .uwgdxe</button><input hidden type="file" id="wordFile" accept=".uwgdxe">'+
   '<a href="example.uwgdxe" download>Template</a></div></form>'+
-  '<div class="adminNav"><strong id="customCount"></strong>'+tool('export',icon('Download'),'Export uwg-words.json')+
-  '<a target="_blank" rel="noopener noreferrer" href="https://github.com/fleroxatin/untitledwordgame/upload/main" title="Publish uwg-words.json">GitHub upload</a></div>'+
+  '<div class="adminNav"><strong id="customCount"></strong>'+tool('refresh',icon('RefreshCw'),'Sync dictionary')+tool('export',icon('Download'),'Export additions')+'</div>'+
+  '<div class="adminNav">'+action('addPack','Local Biology pack')+'<input type="file" hidden id="packFile" accept=".uwgdxe"></div>'+
   '<div id="biologyPack" class="adminNav" hidden><span></span>'+action('removePack','Remove pack')+'</div>'+
-  '<input id="wordSearch" type="search" aria-label="Search custom words" placeholder="Search custom words"><div id="customList"></div>'
+  '<input id="wordSearch" type="search" aria-label="Search dictionary additions" placeholder="Search dictionary additions"><div id="customList"></div>'
  const form=$('#wordEditor'),f=form.elements,cancel=$('[data-tool="cancel"]')
  const upload=$('#importWords'),fileInput=$('#wordFile')
  form.after($('#adminNote'))
@@ -81,9 +81,14 @@ export function panel({popup,icon,room,self,authChanged,issue},section='words'){
   $('#biologyPack').hidden=!packCount()
   $('#biologyPack span').textContent='Biology (this browser): '+packCount().toLocaleString('en-US')
   const all=entries(),q=norm($('#wordSearch').value)
-  $('#customCount').textContent=all.length.toLocaleString('en-US')+' custom words'
-  $('[data-tool="export"]').disabled=!snapshot()
-  const rows=all.filter(x=>x.word.includes(q)).sort((a,b)=>a.word.localeCompare(b.word)).slice(0,40)
+  $('#customCount').textContent=(all.length-pendingWords()).toLocaleString('en-US')+' published additions'+(pendingWords()?' ('+pendingWords()+' pending)':'')
+  $('[data-tool="export"]').disabled=!all.length
+  const rows=[]
+  for(const entry of all){
+   if(entry.word===q){rows.unshift(entry);break}
+   if(rows.length<40&&entry.word.includes(q))rows.push(entry)
+   if(!q&&rows.length===40)break
+  }
   $('#customList').innerHTML=rows.map((r,i)=>'<div class="row"><strong title="'+esc(r.word)+'">'+esc(r.word)+'<small>'+esc(r.topic)+'</small></strong>'+
    tool('edit:'+i,icon('Pencil'),'Edit '+r.word)+tool('delete:'+i,icon('Trash2'),'Delete '+r.word)+'</div>').join('')
   $('#customList').onclick=async e=>{
@@ -93,7 +98,7 @@ export function panel({popup,icon,room,self,authChanged,issue},section='words'){
    if(op==='edit'){
     f.words.value=r.word;f.words.readOnly=true;f.topic.value=r.topic;f.definition.value=r.definition
     cancel.hidden=false;upload.hidden=true;f.topic.focus()
-   }else if(confirm('Delete '+r.word+' from the custom dictionary?')){
+   }else if(confirm('Remove '+r.word+' from the dictionary for everyone?')){
     try{await editWords([r.word],'','',true);clear();list();note('Deleted '+r.word+'.')}
     catch(err){note(err.message)}
    }
@@ -104,6 +109,17 @@ export function panel({popup,icon,room,self,authChanged,issue},section='words'){
   if(!unlocked()||!confirm('Remove the Biology pack from this browser?'))return
   try{await installBiology(null);list();note('Biology pack removed.')}catch(err){note(err.message)}
  }
+ const packInput=$('#packFile')
+ $('[data-tool="addPack"]').onclick=()=>packInput.click()
+ packInput.onchange=async()=>{
+  const file=packInput.files[0]
+  packInput.value=''
+  if(!file||!unlocked()||packCount()&&!confirm('Replace the Biology pack in this browser?'))return
+  try{
+   const {added}=await installBiology(file,hasStandard,n=>note('Indexing Biology: '+n.toLocaleString('en-US')))
+   if(form.isConnected){list();note('Installed '+added.toLocaleString('en-US')+' Biology words in this browser.')}
+  }catch(err){if(form.isConnected)note(err.message)}
+ }
  upload.onclick=()=>{if(f.topic.reportValidity())fileInput.click()}
  fileInput.onchange=async()=>{
   const file=fileInput.files[0]
@@ -111,17 +127,16 @@ export function panel({popup,icon,room,self,authChanged,issue},section='words'){
   if(!file)return
   if(/^biology\.uwgdxe$/i.test(file.name))f.topic.value='Biology'
   const topic=selectedTopic()
-  if(file.size>2*1024*1024&&packCount()&&!confirm('Replace the Biology pack in this browser?'))return
+  if(!confirm('Publish '+file.name+' to the main dictionary for everyone?'+(file.size>20000000?' This large import will increase loading time for every player.':'')))return
   upload.disabled=true
   try{
-   const {added,duplicates,invalid,firstInvalid,local}=await importWords(file,topic,n=>{if(form.isConnected)note('Indexing Biology: '+n.toLocaleString('en-US'))})
+   const {added,duplicates,invalid,firstInvalid}=await importWords(file,topic,n=>{if(form.isConnected)note('Published '+n.toLocaleString('en-US')+' words…')})
    if(!form.isConnected)return
    $('#wordSearch').value=''
    list()
-   if(local)return note('Installed '+added.toLocaleString('en-US')+' Biology words in this browser. Skipped '+duplicates+' duplicates.')
-   note('Added '+added+' to '+topic+'. Duplicates: '+duplicates+'. Invalid lines: '+invalid+'.'+
+   note('Published '+added+' to the main dictionary. Duplicates: '+duplicates+'. Invalid lines: '+invalid+'.'+
     (invalid?' First invalid line: '+firstInvalid+'. Use English letters, numbers and spaces only (up to 1,500 characters).':''))
-  }catch(err){if(form.isConnected)note(err.message)}
+  }catch(err){if(form.isConnected){list();note(err.message)}}
   finally{upload.disabled=false}
  }
  form.onsubmit=async e=>{
@@ -131,19 +146,24 @@ export function panel({popup,icon,room,self,authChanged,issue},section='words'){
   submit.disabled=true
   try{
    await editWords(words,selectedTopic(),f.definition.value.trim())
-   clear();list();note('Saved '+words.length+(words.length===1?' word.':' words.'))
+   clear();list();note('Published '+words.length+(words.length===1?' word':' words')+' to the main dictionary.')
   }catch(err){note(err.message)}
   finally{submit.disabled=false}
  }
  $('#wordSearch').oninput=list
+ const refresh=async()=>{
+  try{await refreshWords();if(form.isConnected)list()}
+  catch(err){if(form.isConnected)note('Sync pending. '+err.message)}
+ }
+ $('[data-tool="refresh"]').onclick=refresh
  $('[data-tool="export"]').onclick=()=>{
   const a=document.createElement('a')
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(snapshot())],{type:'application/json'}))
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(entries())],{type:'application/json'}))
   a.download='uwg-words.json'
   a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),1000)
  }
- clear();list()
+ clear();list();refresh()
 }
 
 export function renderRoom(s,self,issue,icon){

@@ -1,1 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="430" height="330" viewBox="0 0 430 330"><g stroke="#181818" stroke-width="19" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M55 67h62m-30 0v66m184 84 21 59 23-59 21 59 22-59M291 35v35a28 28 0 0 0 56 0V35M66 232l31-31 30 31-30 31z" transform="rotate(-15 215 165)"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="645" height="330" viewBox="0 0 645 330">
+  <defs>
+    <path id="u" d="M-28-32v35a28 28 0 0 0 56 0v-35"/>
+    <path id="w" d="M-44-30l21 59 23-59 21 59 22-59"/>
+    <path id="g" d="M23-24a32 32 0 1 0 8 25H6"/>
+  </defs>
+  <g stroke="#181818" stroke-width="19" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <use href="#u" transform="translate(74 120) rotate(-15)"/>
+    <use href="#w" transform="translate(290 55) rotate(-15)"/>
+    <use href="#g" transform="translate(504 120) rotate(-15)"/>
+    <use href="#g" transform="translate(117 270) rotate(-15)"/>
+    <use href="#u" transform="translate(332 217) rotate(-15)"/>
+    <use href="#w" transform="translate(547 270) rotate(-15)"/>
+  </g>
+</svg>

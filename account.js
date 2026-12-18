@@ -74,6 +74,12 @@ export async function saveXP(xp){
  if(account===user)account.xp=Math.max(account.xp,saved.xp)
 }
 export const checkBadge=(actor,username)=>request('badge',{actor,username}).then(r=>r.gm===true,()=>false)
+export async function stillActive(actor){
+ const session=token
+ if(!session)return true
+ const result=await request('active',{token:session,actor})
+ return session!==token||result.active
+}
 
 // Only the login proof is sent; the worker salts and stretches it again.
 async function derive(username,password){
