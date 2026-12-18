@@ -33,8 +33,11 @@ dialog:has(#login){width:min(390px,94%)}
 #ribbon{display:block;width:100%;min-height:25px;border:0;border-radius:0;background:#efbb31;padding:2px 32px;text-align:center;line-height:1.25;font-size:17px;font-weight:700;overflow-wrap:anywhere}
 #ribbon .icon{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:16px;height:16px}
 #shell{margin:5px auto 0;width:calc(100% - 32px);max-width:1260px;max-height:820px;height:calc(100 * var(--vh) - var(--brand) - var(--ribbon) - 17px);min-height:500px;grid-template-rows:37px minmax(0,1fr) clamp(174px,27 * var(--vh),250px);grid-template-columns:minmax(0,1fr);background:transparent;box-shadow:none}
+#shell{--screen-radius:13px;border-radius:0 0 var(--screen-radius) var(--screen-radius)}
 #shell.home{grid-template-columns:clamp(200px,21%,262px) minmax(0,1fr)}
-#shell.inroom{grid-template-rows:37px 31px minmax(0,1fr) clamp(153px,21.5 * var(--vh),190px);background:linear-gradient(transparent 37px,#55a54e 37px)}
+#shell.inroom{grid-template-rows:37px 31px minmax(0,1fr) clamp(153px,21.5 * var(--vh),190px);isolation:isolate}
+/* Start the room background below the tabs, even when they wrap to two rows. */
+#shell.inroom::before{content:"";position:absolute;grid-area:2/1/-1/-1;inset:0;z-index:-1;background:#55a54e;border-top-right-radius:var(--screen-radius)}
 header{grid-column:1/-1;background:transparent;padding:0;overflow-x:auto;scrollbar-width:none}
 nav{gap:0;height:100%}
 .inroom nav button{min-height:0}
@@ -57,7 +60,7 @@ nav [data-act=watch]{background:#d19dff}
 .inroom #status{display:flex;justify-content:space-between;margin:5px 6px 2px;background:#ddd;border:none;border-radius:6px;font-size:15px;height:24px;color:#242424;padding:0 7px;white-space:nowrap;overflow:hidden}
 .inroom #status span{overflow:hidden;text-overflow:ellipsis}
 .inroom #status b{color:#252525}
-.lobby{grid-column:1/-1;display:grid;grid-template-columns:subgrid;padding:0;gap:0;background:#eee}
+.lobby{grid-column:1/-1;display:grid;grid-template-columns:subgrid;padding:0;gap:0;background:#eee;border-top-right-radius:var(--screen-radius)}
 aside,.rooms,#profile,footer{border-radius:0;border:0;background:#eee;display:flex;flex-direction:column;padding:6px;min-width:0;min-height:0;gap:0}
 aside,#profile{border-right:1px solid #d2d2d2}
 .cap,#footHead{display:flex;align-items:center;justify-content:start;gap:5px;background:#ddd;color:#181818;font-weight:400;font-size:15px;height:25px;flex-shrink:0;padding:0 0 0 5px;border-block:1px solid #d1d1d1;border-radius:5px;text-transform:none;overflow:hidden}
@@ -172,9 +175,11 @@ dialog:has(#quickJoin,#dict,#config) .modalHead .icon{display:none}
 #dict label{font-weight:400;font-size:16px;text-align:center}
 #dict input,#quickJoin select,#config input:not([type=checkbox]),#config select{height:32px;border-radius:13px;border:1px solid #aaa;padding:3px 7px;font-size:16px;font-weight:400}
 #dict input{margin-right:30px}
-#defs{grid-column:1/-1;height:min(244px,46dvh);min-height:110px;background:#111;color:#bbb;line-height:1.25;padding:2px;overflow-y:scroll;overflow-wrap:anywhere;scrollbar-color:#aaa #eee;scrollbar-width:thin}
+#defs{--definition-text:#bbb;grid-column:1/-1;height:min(244px,46dvh);min-height:110px;background:#111;color:var(--definition-text);border-radius:10px;line-height:1.25;padding:6px 8px;overflow-y:auto;overflow-wrap:anywhere;scrollbar-color:#aaa #111;scrollbar-width:thin}
 #defs .tag{color:#8acfff;font-weight:400}
-#defs .index{color:#44ff44}
+#defs .index{display:inline-block;min-width:1.15em;padding:0 .2em;line-height:1.05;text-align:center;background:var(--definition-text);color:#000;font-variant-numeric:tabular-nums}
+#savedWords .index::before{content:"["}
+#savedWords .index::after{content:"]"}
 .dialogActions{grid-column:1/-1;display:flex;align-items:end;justify-content:space-between;gap:4px}
 .dialogActions button{background:#eee;font-weight:400;color:#161616;border:1px solid #aaa;border-radius:13px}
 .dialogActions button[type=submit]{margin-left:auto;width:114px;min-height:40px}
@@ -289,7 +294,7 @@ dialog:has(#dictionaryManager){width:min(970px,96%);padding:18px}
 #adminNote{font-size:15px;color:#114467;overflow-wrap:anywhere}
 #adminNote:empty{display:none}
 .waiting{background:#eee}
-#shell:has(.roomBoard){background:linear-gradient(transparent 37px,#eee 37px)}
+#shell.inroom:has(.roomBoard)::before{background:#eee}
 .roomBoard,.inroom:has(.roomBoard) #status{grid-column:1/-1}
 .roomBoard,.roomExit{display:flex;padding:10px 7px;gap:10px;overflow:hidden}
 dialog:has(#botSettings){width:min(390px,94%)}
@@ -317,7 +322,7 @@ dialog:has(#botSettings){width:min(390px,94%)}
 .stage.entering{overflow:hidden}
 .roomExit{position:absolute;inset:0;z-index:2;background:#eee;pointer-events:none}
 .stage,.stage ~ footer{translate:0 var(--shake-y,0px)}
-#shell.inroom:has(.stage){background:#55a650 url(gamebg.png) 0 37px/250px 250px repeat}
+#shell.inroom:has(.stage)::before{background:#55a650 url(gamebg.png) 0 0/250px 250px repeat}
 #shell.inroom:has(.stage) header{background:#212121}
 #shell.inroom:has(.stage) #status{position:relative}
 #shell.inroom:has(.stage) #status b{position:absolute;left:50%;transform:translateX(-50%);font-size:14px}
@@ -470,7 +475,7 @@ dialog:has(#botSettings){width:min(390px,94%)}
  .home .historyTab{grid-column:7}
  .home .rankTab{grid-column:8}
  .inroom nav{width:100%}
- #shell.inroom:has(.roomBoard){grid-template-rows:64px 30px minmax(0,1fr) 135px;background:linear-gradient(transparent 64px,#eee 64px)}
+ #shell.inroom:has(.roomBoard){grid-template-rows:64px 30px minmax(0,1fr) 135px}
  .roomBoard,.roomExit{gap:6px;padding:7px 4px}
  .teams{width:40px;font-size:14px}
  .seat.row{grid-template-columns:minmax(0,1fr) 98px}
@@ -509,7 +514,7 @@ dialog:has(#botSettings){width:min(390px,94%)}
  .player b{font-size:15px}
 }
 @media(min-width:671px) and (max-width:990px){
- #shell.inroom:has(.roomBoard){grid-template-rows:64px 31px minmax(0,1fr) clamp(180px,28dvh,250px);background:linear-gradient(transparent 64px,#eee 64px)}
+ #shell.inroom:has(.roomBoard){grid-template-rows:64px 31px minmax(0,1fr) clamp(180px,28dvh,250px)}
 }
 @media(max-width:990px){
  #shell.inroom:has(.roomBoard) nav{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));grid-template-rows:32px 32px}
