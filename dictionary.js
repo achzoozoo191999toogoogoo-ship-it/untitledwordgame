@@ -164,9 +164,8 @@ export function target(letter,length=0,exclude=new Set(),long=false,short=false)
  }
  return choice(good)||pool.find(allowed)
 }
+const taggedChance=.10
 export function candidate({required='',reverse=false,topic='',used,allow,cap,skill=0}){
- const order=Math.random()<.25?[1,0]:[0,1]
- const pools=topic?[lex.topics[topic]||[]]:order.map(i=>required?lex.index[i][(reverse?'-':'')+(reverse?required.at(-1):required[0]) ]||[]:i?lex.topics[choice(Object.keys(lex.topics))]||[]:lex.keys)
  const valid=w=>w&&w.length<=cap&&!used.has(w)&&allow(w)
  if(topic==='Chemistry'&&chemistryCount()&&cap>=29&&Math.random()<.75){
   for(let i=0;i<8;i++){
@@ -180,26 +179,40 @@ export function candidate({required='',reverse=false,topic='',used,allow,cap,ski
    if(valid(w)&&visiblePackWord(w))return w
   }
  }
- if(skill===0&&!topic){
-  const easy=common.filter(valid)
-  if(easy.length)return choice(easy)
- }
- for(const list of pools){
+ function pick(list,accept){
+  if(!list?.length)return
   let best='',tries=0,score=-1
   for(let i=0;i<120;i++){
    const w=choice(list)
-   if(!valid(w))continue
+   if(!accept(w))continue
    const rank=(skill<2?12-Math.abs((skill?7:5)-w.length):w.length)*(1+Math.random()*.4)
    if(rank>score){best=w;score=rank}
    if(++tries>=6+skill*3)break
   }
   if(best)return best
-  if(list.length){
-   let start=random(0,list.length-1)
-   for(let i=0;i<list.length;i++){
-    const w=list[(start+i)%list.length]
-    if(valid(w))return w
-   }
+  const start=random(0,list.length-1)
+  for(let i=0;i<list.length;i++){
+   const w=list[(start+i)%list.length]
+   if(accept(w))return w
   }
  }
+ if(topic)return pick(lex.topics[topic],valid)
+ const key=reverse?'-'+required.at(-1):required[0]
+ const base=required?lex.index[0][key]:lex.keys
+ // Common words and the base index both include some tagged entries.
+ function byTag(tagged){
+  const accept=w=>lex.tags.has(w)===tagged&&valid(w)
+  if(skill===0){
+   const easy=common.filter(accept)
+   if(easy.length)return choice(easy)
+  }
+  if(tagged){
+   const pool=required?lex.index[1][key]:lex.topics[choice(Object.keys(lex.topics))]
+   const word=pick(pool,accept)
+   if(word)return word
+  }
+  return pick(base,accept)
+ }
+ const tagged=Math.random()<taggedChance
+ return byTag(tagged)||byTag(!tagged)
 }

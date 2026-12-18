@@ -55,7 +55,23 @@ function missionSummary(cfg){
  if(!cfg.mission)return ''
  return [cfg.fixed?'Fixed':'',cfg.double?'Golden':'',cfg.multi?'Multi-mission':'Mission'].filter(Boolean).join(' ')
 }
+// Only a visible tab on the bottom row can meet either edge of the screen.
+function fitCorners(){
+ const shell=$('#shell'),edge=$('header').getBoundingClientRect()
+ let left=false,right=false
+ for(const button of $('#actions').children){
+  const r=button.getBoundingClientRect()
+  if(!r.width||r.bottom<edge.bottom-.5||r.top>=edge.bottom)continue
+  if(r.left<=edge.left+.5&&r.right>edge.left)left=true
+  if(r.right>=edge.right-.5&&r.left<edge.right)right=true
+ }
+ shell.toggleAttribute('data-left-tab',left)
+ shell.toggleAttribute('data-right-tab',right)
+}
+addEventListener('resize',fitCorners)
+$('header').addEventListener('scroll',fitCorners)
 function headers(){
+ requestAnimationFrame(fitCorners)
  $('#account').innerHTML='<strong>'+esc(me.name)+'</strong>'+(!s?btn('account',account.signedIn()?'Account':'Log in','','UserRound'):'')
  $('#shell').className=s?'inroom':'home'
  const adminTab=admin.unlocked()?btn('admin','Admin','adminTab'):''

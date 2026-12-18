@@ -37,10 +37,13 @@ dialog:has(#login){width:min(390px,94%)}
 #shell.home{grid-template-columns:clamp(200px,21%,262px) minmax(0,1fr)}
 #shell.inroom{grid-template-rows:37px 31px minmax(0,1fr) clamp(153px,21.5 * var(--vh),190px);isolation:isolate}
 /* Start the room background below the tabs, even when they wrap to two rows. */
-#shell.inroom::before{content:"";position:absolute;grid-area:2/1/-1/-1;inset:0;z-index:-1;background:#55a54e;border-top-right-radius:var(--screen-radius)}
+#shell.inroom::before{content:"";position:absolute;grid-area:2/1/-1/-1;inset:0;z-index:-1;background:#55a54e}
+#shell.inroom::before,.lobby{border-top-left-radius:var(--screen-left,var(--screen-radius));border-top-right-radius:var(--screen-right,var(--screen-radius))}
+#shell[data-left-tab]{--screen-left:0px}
+#shell[data-right-tab]{--screen-right:0px}
 header{grid-column:1/-1;background:transparent;padding:0;overflow-x:auto;scrollbar-width:none}
 nav{gap:0;height:100%}
-.inroom nav button{min-height:0}
+nav button{min-height:0}
 nav button{width:clamp(94px,10.4vw / var(--ui-scale),125px);height:100%;padding:0;border:none;border-radius:13px 13px 0 0;font-size:17px;font-weight:600;flex-shrink:0;color:#111}
 nav .navicon{width:37.5px;background:#bbb}
 nav .navicon+.navicon{background:#ccc}
@@ -60,7 +63,7 @@ nav [data-act=watch]{background:#d19dff}
 .inroom #status{display:flex;justify-content:space-between;margin:5px 6px 2px;background:#ddd;border:none;border-radius:6px;font-size:15px;height:24px;color:#242424;padding:0 7px;white-space:nowrap;overflow:hidden}
 .inroom #status span{overflow:hidden;text-overflow:ellipsis}
 .inroom #status b{color:#252525}
-.lobby{grid-column:1/-1;display:grid;grid-template-columns:subgrid;padding:0;gap:0;background:#eee;border-top-right-radius:var(--screen-radius)}
+.lobby{grid-column:1/-1;display:grid;grid-template-columns:subgrid;padding:0;gap:0;background:#eee}
 aside,.rooms,#profile,footer{border-radius:0;border:0;background:#eee;display:flex;flex-direction:column;padding:6px;min-width:0;min-height:0;gap:0}
 aside,#profile{border-right:1px solid #d2d2d2}
 .cap,#footHead{display:flex;align-items:center;justify-content:start;gap:5px;background:#ddd;color:#181818;font-weight:400;font-size:15px;height:25px;flex-shrink:0;padding:0 0 0 5px;border-block:1px solid #d1d1d1;border-radius:5px;text-transform:none;overflow:hidden}
@@ -343,13 +346,13 @@ dialog:has(#botSettings){width:min(390px,94%)}
 #word.fullBeat{max-width:100%}
 #word.wrong{color:#ff7777}
 #word mark{font:inherit;color:#66ff66}
-#word .glyph{display:inline-block;position:relative;vertical-align:top;width:16px;visibility:hidden;text-align:center}
-#word:has(.glyph){overflow:visible;text-align:center}
+#word .glyph{flex:none;white-space:pre;visibility:hidden}
+#word:has(.glyph){display:inline-flex;gap:4px;overflow:visible;text-align:center}
 #word .glyph.shown{visibility:visible;animation:letterDrop 100ms ease-in-out}
 #word .glyph.hitMission{color:#66ff66}
-#word.beforeBeat .glyph.hitMission{font-size:24px}
+#word.beforeBeat .glyph.hitMission{transform:scale(1.2)}
 .double #word .glyph.hitMission,.double #word mark{color:#ffe140}
-@keyframes letterDrop{from{font-size:36px;transform:translateY(-6px)}to{transform:translateY(0)}}
+@keyframes letterDrop{from{transform:translateY(-6px) scale(1.8)}}
 @media(prefers-reduced-motion:reduce){#word .glyph.shown{animation:none}}
 #turnbar,#roundbar{border-inline:1px solid rgba(0,0,0,.7)}
 #turnbar{background:#70712d}
