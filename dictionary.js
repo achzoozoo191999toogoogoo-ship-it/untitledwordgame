@@ -74,7 +74,11 @@ export async function load(progress){
   }
  }
  progress('Loading definitions…')
- const [definitions,notes]=await Promise.all([compressed('definitions'),expanded?compressed('english-notes'):{}])
+ const [definitions,notes,classes]=await Promise.all([
+  compressed('definitions'),expanded?compressed('english-notes'):{},
+  expanded?compressed('word-classes').catch(()=>null):null
+ ])
+ lex.classes=classes
  lex.defs=definitions
  for(const w of Object.keys(notes)){
   if(!Object.hasOwn(lex.defs,w))lex.defs[w]=notes[w]
@@ -135,6 +139,12 @@ function membership(w,base,add){
 }
 export function changeEntry(w,tags,definitions){
  const exists=hasStandard(w),base=lex.base.has(w)
+ // A topic-only edit keeps the original classification. Never label replacement text by position.
+ if(lex.classes&&Object.hasOwn(lex.classes,w)){
+  const oldText=lex.defs[w],codes=lex.classes[w].split(' ')
+  if(!tags||!definitions.length)delete lex.classes[w]
+  else lex.classes[w]=definitions.map(text=>codes[oldText.indexOf(text)]||'-').join(' ')
+ }
  if(inBiology(w)||builtInPack(w))coveredPack.add(w)
  const old=lex.tags.get(w)||[]
  for(const tag of old){

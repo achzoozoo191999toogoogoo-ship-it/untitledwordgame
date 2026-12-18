@@ -16,7 +16,8 @@ and arranged with English labels. The G-MISSION badge adapts the original
 Mission artwork with a gold background and new lettering. Playback timing adapted for UWG.
 
 Open English WordNet 2026 Plus, by the Open English WordNet community.
-Based on Princeton WordNet. Lemmas and glosses extracted, normalized, merged and compressed.
+Based on Princeton WordNet. Lemmas, lexical entries, sense categories, parts of speech and glosses extracted, normalized, merged and compressed.
+Dictionary display and three-level meaning notation based on the supplied JJoriping / KKuTu archive.
 https://github.com/globalwordnet/english-wordnet/releases/tag/2026-edition
 CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
 McCrae et al.: https://aclanthology.org/2019.gwc-1.31/
@@ -297,7 +298,8 @@ The source spelling and, where applicable, a simplified keyboard spelling are in
 For historical revision histories use the Middle_English or Old_English section of the entry.
 https://en.wiktionary.org/ (entry and revision history: https://en.wiktionary.org/wiki/WORD#English)
 english.gz and english-notes.gz: filtered English headwords and selected glosses, normalized, deduplicated and compressed.
-These two data files are licensed under CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+word-classes.gz pairs WordNet lexical categories and Wiktionary parts of speech with the corresponding glosses.
+These three data files are licensed under CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
 
 Additional historical headwords and selected glosses from public-domain works in the USA:
 Mayhew and Skeat, A Concise Dictionary of Middle English: https://www.gutenberg.org/ebooks/10625

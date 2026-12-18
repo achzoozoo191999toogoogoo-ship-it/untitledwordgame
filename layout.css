@@ -181,7 +181,16 @@ dialog:has(#quickJoin,#dict,#config) .modalHead .icon{display:none}
 #defs{--definition-text:#bbb;grid-column:1/-1;height:min(244px,46dvh);min-height:110px;background:#111;color:var(--definition-text);border-radius:10px;line-height:1.25;padding:6px 8px;overflow-y:auto;overflow-wrap:anywhere;scrollbar-color:#aaa #111;scrollbar-width:thin}
 #defs .tag{color:#8acfff;font-weight:400}
 #defs .index,#history .index{display:inline-block;line-height:1;padding:0 1px;margin:0 1px;background:#bbb;color:#111;font-weight:700}
-#savedWords .sense{display:block}
+#defs .groupIndex,#history .groupIndex{color:#44ff44}
+#defs .senseIndex,#history .senseIndex{color:#eee}
+.senseIndex,.groupIndex{margin-right:3px}
+.sense .tag{margin-right:3px}
+.equation{font-family:Consolas,monospace;font-style:italic}
+.sense sup,.sense sub{line-height:0}
+#history .wordClass{font-size:13px;background:#7af;color:#111;border-radius:5px;padding:1px;margin-left:4px}
+#savedWords .wordEntry{display:block}
+#savedWords .groupIndex{color:#147428}
+#savedWords .senseIndex{color:#333}
 #savedWords .index{margin-right:3px}
 #savedWords .index::before{content:"["}
 #savedWords .index::after{content:"]"}

@@ -1,7 +1,8 @@
 import icons from './icons.js'
 import * as replay from './replay.js'
 import {audioRate} from './audio.js'
-import {quick,refreshQuick,dictionary,wordbook,meaning} from './menus.js?v=definition-preview'
+import {quick,refreshQuick,dictionary,wordbook} from './menus.js?v=word-classes'
+import {historyLabel} from './meanings.js'
 import {ranking,syncRank} from './ranking.js'
 import * as admin from './admin.js'
 import * as account from './account.js'
@@ -442,7 +443,7 @@ function renderHistory(m,p,board){
  if(board||!entries.length){list.replaceChildren();list.dataset.first='';return}
  if(previous===String(entries[0].no))return
  list.dataset.first=entries[0].no
- list.innerHTML=entries.map(e=>'<article tabindex="0"><strong>'+esc(e.w)+'</strong><div>'+meaning(e.w)+'</div></article>').join('')
+ list.innerHTML=entries.map(e=>historyLabel(e.w)).join('')
  for(const card of list.children)bindHistoryPreview(card)
  list.scrollLeft=0
 }
