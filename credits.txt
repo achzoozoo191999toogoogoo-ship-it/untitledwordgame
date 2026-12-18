@@ -1,5 +1,12 @@
 UWG • Untitled Word Game
 
+Geography: adapted from GeoNames (https://www.geonames.org/), CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/ and English Wikipedia contributors.
+Selected place names, English and historical variants, and glossary headwords.
+Normalized accents, punctuation and case, filtered and deduplicated for play.
+Source details and page histories: Geography-sources.txt
+Geography list: CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+
 Gameplay artwork and original MP3 recordings: JJoriping and the KKuTu contributors.
 https://github.com/JJoriping/KKuTu/tree/a2c240bc31fe2dea31d26fb1cf7625b4645556a6/Server/lib/Web/public
 Timeout recording: https://api.github.com/repos/JJoriping/KKuTu/git/blobs/c0f104f0e5a09d202c63cc91398b61454384bd52

@@ -1,4 +1,4 @@
-import {norm,has,hasStandard,dictionaryEntry,changeEntry,recountPack} from './dictionary.js'
+import {norm,has,hasStandard,inMain,dictionaryEntry,changeEntry,recountPack} from './dictionary.js'
 import {restoreBiology} from './biology.js'
 import {localData} from './storage.js'
 
@@ -102,7 +102,7 @@ export async function checkCommand(packet,room,player){
 const endpoint='https://uwg-rankings.russet-sugar-9640.chatgpt.site/dictionary'
 const live=location.origin==='https://fleroxatin.github.io'
 const cachePrefix='uwg-dictionary-v2:'
-const changed=new Set(),pendingLegacy=new Map()
+const changed=new Set(),pendingLegacy=new Map(),missingTopic=new Map()
 let version=0,loaded=false,queue=Promise.resolve(),notify
 export const packChanged=()=>recountPack(changed)
 export const wordVersion=()=>version
@@ -124,8 +124,11 @@ function checkedRow(row){
  const names=tags.map(t=>rowFor('a',t,'')[1]).filter(Boolean)
  return [word,[...new Set(names)],defs]
 }
-function merge(rows){
+function merge(rows,batch=0){
  for(const [word,topics,defs] of rows){
+  // Only originally untagged submissions belong here, never the untagged English dictionary.
+  if(topics===undefined||topics.length)missingTopic.delete(word)
+  else if(batch&&(!hasStandard(word)||pendingLegacy.has(word)))missingTopic.set(word,batch)
   pendingLegacy.delete(word)
   changed.add(word)
   if(topics===undefined)changeEntry(word)
@@ -142,7 +145,7 @@ async function applyPacket(packet,cache){
  const data=await verify(packet,131072)
  if(data?.kind!=='uwg-dictionary-v2'||data.version!==version+1||!Array.isArray(data.rows))throw Error('Invalid dictionary update.')
  const rows=data.rows.map(checkedRow)
- merge(rows)
+ merge(rows,data.version)
  version=data.version
  if(cache)await localData(cachePrefix+version,packet).catch(()=>{})
 }
@@ -206,6 +209,33 @@ export function refreshWords(){
  if(!loaded)return Promise.resolve()
  return updateWords()
 }
+export function missingBatches(){
+ const batches=new Map()
+ for(const [word,id] of missingTopic){
+  if(!batches.has(id))batches.set(id,[])
+  batches.get(id).push(word)
+ }
+ return batches
+}
+export async function tagBatches(batches,topic,progress){
+ if(!unlocked())throw Error('Admin access required.')
+ if(!loaded)throw Error('Dictionary is still loading.')
+ const tag=rowFor('a',topic,'')[1]
+ if(!tag)throw Error('Choose a topic.')
+ return updateWords(async()=>{
+  let tagged=0
+  function* changes(){
+   for(const [id,words] of batches)for(const word of words){
+    // Another admin may have edited, removed or re-added the word since the preview.
+    if(missingTopic.get(word)!==id||!hasStandard(word))continue
+    const {topics,definitions}=dictionaryEntry(word)
+    if(!topics.length)yield checkedRow([word,[tag],definitions])
+   }
+  }
+  await publish(changes(),n=>{tagged=n;progress?.(n)})
+  return tagged
+ })
+}
 export async function saveEntry(original,topics,definitions){
  if(!unlocked())throw Error('Admin access required.')
  if(!loaded)throw Error('Dictionary is still loading.')
@@ -220,7 +250,7 @@ export async function addWords(words,topic,definition){
  if(!loaded)throw Error('Dictionary is still loading.')
  if(!words.length)throw Error('Enter at least one word.')
  return updateWords(async()=>{
-  const rows=[...new Set(words)].filter(word=>!hasStandard(word)).map(word=>rowFor(word,topic,definition))
+  const rows=[...new Set(words)].filter(word=>!inMain(word)).map(word=>rowFor(word,topic,definition))
   if(rows.length)await publish(rows)
   return rows.length
  })
@@ -244,7 +274,7 @@ export async function importWords(file,topic,progress){
      const word=norm(raw)
      if(!word)continue
      if(!validWord(word)){invalid++;firstInvalid||=line;continue}
-     if(seen.has(word)||hasStandard(word)){duplicates++;continue}
+     if(seen.has(word)||inMain(word)){duplicates++;continue}
      seen.add(word)
     }
     if(seen.size&&(done||seen.size>=10000)){

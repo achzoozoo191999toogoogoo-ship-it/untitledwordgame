@@ -1,0 +1,31 @@
+Untitled Word Game | Geography
+Source snapshot: 2026-12-18 | UTF-8, lowercase, one entry per line, ASCII alphabetical order.
+Topic: Geography. These are word lists, not definitions. The starter is a subset of the full file.
+
+Geography.uwgdxe: 6,429,798 unique spellings (2,742,308 without spaces; 3,687,490 phrases).
+Geography-Starter.uwgdxe: 12,692 entries. Countries, capitals, major cities, seas, continents and vocabulary.
+World list: 63,604 names already in the standard UWG base, 7,788 matches in the optional Biology pack.
+The optional GitHub Pages package adds Geography tags to overlapping entries, retaining their existing definitions.
+Do not import the entire multi-million-word file through the shared Admin form. Use the packaged game data instead.
+Normal chains accept single tokens. Multiword names can be played in Word Battle or All words.
+
+Sources and changes
+GeoNames, https://www.geonames.org/ | Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/
+https://download.geonames.org/export/dump/allCountries.zip
+https://download.geonames.org/export/dump/alternateNamesV2.zip
+https://download.geonames.org/export/dump/featureCodes_en.txt
+Scanned 13,485,304 geographic records and 19,256,190 alternate-name records. Names are not counts of places.
+Selected administrative divisions, populated places, water bodies, parks and regions, terrain, undersea features and vegetation.
+Includes ASCII place spellings, English variants and historical names. Excludes transport routes, individual buildings, postal codes, web links and airport codes.
+Stripped accents and punctuation; standardized whitespace; filtered malformed, overly long and placeholder labels. Deduplicated globally.
+Entries may have multiple meanings and can include local, former or disputed names. No boundaries or political status are asserted.
+
+English Wikipedia contributors, glossary headwords only, normalized. Page histories provide author credits.
+https://en.wikipedia.org/wiki/Glossary_of_geography_terms_(A%E2%80%93M)
+https://en.wikipedia.org/wiki/Glossary_of_geography_terms_(N%E2%80%93Z)
+https://en.wikipedia.org/wiki/Glossary_of_geology
+https://en.wikipedia.org/wiki/Glossary_of_meteorology
+Combined list shared under Creative Commons Attribution-ShareAlike 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+
+Full list SHA-256: fb34232662f3d5425945f7fa1ad46a18af339a4ca2b6a301a44a5b230f6457f1
+Starter SHA-256: 6d0525b40c056c5e11ea8808162539434d45e76c7e165b77dd789d83a0664d20

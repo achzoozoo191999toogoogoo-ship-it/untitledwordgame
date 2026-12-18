@@ -65,7 +65,7 @@ function headers(){
   return
  }
  const room=s?.phase==='waiting',owner=room&&own()
- const download=(room||s?.phase==='results')&&replay.hasReplay()?btn('saveReplay','Replay','downloadTab','Download','Download replay'):''
+ const download=(room||s?.phase==='results')&&replay.hasReplay()?btn('saveReplay','Replay','downloadTab roomReplay','','Download replay'):''
  const actions=!s?btn('create','Create room','createTab')+btn('quick','Quick join','quickTab')+btn('book','Wordbook','bookTab')+btn('dict','Dictionary','dictTab')+btn('replays','Replay','historyTab')+btn('rank','Ranking','rankTab'):
   (room?btn('watch',local()?.spec?'Join game':'Spectate','codeTab'):'')+(owner?btn('settings','Room settings','quickTab'):'')+
   btn('dict','Dictionary','dictTab')+(owner?btn('invite','Invite','inviteTab')+btn('add','Add bot','botTab')+btn('start','Start game','startTab'):

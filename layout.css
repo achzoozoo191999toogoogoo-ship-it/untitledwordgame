@@ -51,6 +51,7 @@ nav [data-act=watch]{background:#d19dff}
 .botTab{background:#fff6ab}
 .startTab{background:#ffb576}
 .downloadTab{background:#83e2f5}
+.roomReplay{background:linear-gradient(105deg,#83e6f3,#a4ccff)}
 .home #status,.inroom #profile{display:none}
 .home #status.toast{display:flex;position:absolute;top:50%;z-index:5;left:50%;transform:translateX(-50%);background:#222;color:#fff;border:0;padding:9px 16px;border-radius:6px}
 .inroom #status{display:flex;justify-content:space-between;margin:5px 6px 2px;background:#ddd;border:none;border-radius:6px;font-size:15px;height:24px;color:#242424;padding:0 7px;white-space:nowrap;overflow:hidden}
@@ -337,7 +338,7 @@ dialog:has(#botSettings){width:min(390px,94%)}
 #word.fullBeat{max-width:100%}
 #word.wrong{color:#ff7777}
 #word mark{font:inherit;color:#66ff66}
-#word .glyph{display:inline-block;position:relative;vertical-align:top;width:20px;visibility:hidden;text-align:center}
+#word .glyph{display:inline-block;position:relative;vertical-align:top;width:16px;visibility:hidden;text-align:center}
 #word:has(.glyph){overflow:visible;text-align:center}
 #word .glyph.shown{visibility:visible;animation:letterDrop 100ms ease-in-out}
 #word .glyph.hitMission{color:#66ff66}

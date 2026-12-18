@@ -1,4 +1,4 @@
-import {inBiology,biologySample,packCount} from './biology.js'
+import {inBiology,packSample,packCount,addPlaces,geographyCount,inGeography} from './biology.js'
 export const norm=s=>s.normalize('NFKC').toLowerCase().replace(/\u00ad/g,'').trim().replace(/\s+/g,' ')
 export const choice=a=>a[Math.floor(Math.random()*a.length)]
 export const range=n=>Array.from({length:n},(_,i)=>i)
@@ -7,15 +7,31 @@ export const shuffle=a=>{for(let i=a.length-1;i>0;i--){let j=random(0,i);[a[i],a
 export const lex={base:new Set(),tags:new Map(),topics:{},defs:{},keys:[],roundWords:{},targets:{},index:[{},{}]}
 export const common=('apple arrow angel apron ant attic axe bear bridge boat brush bed ball book bell bird bottle bread '+
 'cloud clock candle crown cheese cat car chair cake door desk dog duck drum diamond dragon dress egg eagle elephant earth eye engine envelope fish flower fork flag fire foot farm fruit glass guitar gift gold grape glove gate house heart hill hammer hat horse hand honey ice island iron igloo insect ink jam jacket jet jelly jar juice kite knife key king kettle lemon light leaf lake ladder lamp letter moon mouse money mirror mountain milk mask mushroom nose night nail nest needle net notebook orange ocean onion owl octopus oven pencil piano pizza paper pear planet pearl plate queen quilt quail question rabbit ring robot rocket rain rose river rainbow snake sun star stone snow shoe spoon ship sock tree train turtle tiger table tooth tomato truck umbrella uniform unicorn violin vase volcano village wind water whale window wheel watch xylophone yacht yarn zebra zoo zipper').split(' ')
-async function compressed(name){
+async function compressed(name,plain=false){
  const res=await fetch(name+'.gz')
  if(!res.ok)throw Error(name+' unavailable')
  const b=new Uint8Array(await res.arrayBuffer())
  const body=b[0]===31?new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip')):b
- return new Response(body).json()
+ return plain?new Response(body).text():new Response(body).json()
+}
+let sharedNames=[]
+async function loadPlaces(parts){
+ // Keep this separate from the English lookup tables and load each part in order.
+ for(const {name,count} of parts){
+  const text=await compressed(name,true)
+  if(!text.endsWith('\n'))throw Error('Incomplete Geography data')
+  addPlaces(text,count)
+ }
 }
 export async function load(progress){
  const {base,topics,expanded}=await compressed('words')
+ const geography=expanded?await compressed('geography').catch(()=>null):null
+ if(geography){
+  topics.Geography=geography.words
+  sharedNames=geography.biology
+  topics.Biology.push(...sharedNames)
+ }
+ const places=geography?loadPlaces(geography.blocks).catch(err=>console.warn('Some Geography names unavailable:',err)):null
  const extra=expanded?await compressed('english'):[]
  if(!topics.Chemistry.includes('cyclotetradecaheptaene'))topics.Chemistry.push('cyclotetradecaheptaene')
  lex.topics=topics
@@ -50,17 +66,28 @@ export async function load(progress){
   if(!Object.hasOwn(lex.defs,w))lex.defs[w]=notes[w]
   else lex.defs[w]=[...new Set([...lex.defs[w],...notes[w]])]
  }
+ if(places){
+  progress('Loading Geography...')
+  await places
+ }
 }
 export const hasStandard=w=>lex.base.has(w)||lex.tags.has(w)
 const removed=new Set(),coveredPack=new Set(),usual=new Set(common)
 export const visiblePackWord=w=>!removed.has(w)&&!hasStandard(w)
-export const packOnly=w=>visiblePackWord(w)&&inBiology(w)
-export const has=w=>hasStandard(w)||(!removed.has(w)&&inBiology(w))
-export const topicsFor=w=>lex.tags.get(w)??(packOnly(w)?['Biology']:[])
-export const wordCount=()=>lex.keys.length+packCount()-coveredPack.size
+export const packOnly=w=>visiblePackWord(w)&&inBiology(w)&&!inGeography(w)
+export const inMain=w=>hasStandard(w)||(!removed.has(w)&&inGeography(w))
+export const has=w=>inMain(w)||(!removed.has(w)&&inBiology(w))
+export function topicsFor(w){
+ if(lex.tags.has(w))return lex.tags.get(w)
+ if(!visiblePackWord(w))return []
+ if(inGeography(w))return ['Geography']
+ return inBiology(w)?['Biology']:[]
+}
+export const wordCount=()=>lex.keys.length+packCount()+geographyCount()-coveredPack.size
 export function recountPack(changed){
  coveredPack.clear()
- if(packCount())for(const w of changed)if(inBiology(w))coveredPack.add(w)
+ if(packCount())for(const w of sharedNames)if(inBiology(w))coveredPack.add(w)
+ for(const w of changed)if(inBiology(w)||inGeography(w))coveredPack.add(w)
 }
 export const dictionaryEntry=w=>({word:w,topics:topicsFor(w),definitions:Object.hasOwn(lex.defs,w)?lex.defs[w]:[]})
 
@@ -86,7 +113,7 @@ function membership(w,base,add){
 }
 export function changeEntry(w,tags,definitions){
  const exists=hasStandard(w),base=lex.base.has(w)
- if(inBiology(w))coveredPack.add(w)
+ if(inBiology(w)||inGeography(w))coveredPack.add(w)
  const old=lex.tags.get(w)||[]
  for(const tag of old){
   if(tags?.includes(tag))continue
@@ -130,9 +157,9 @@ export function candidate({required='',reverse=false,topic='',used,allow,cap,ski
  const order=Math.random()<.25?[1,0]:[0,1]
  const pools=topic?[lex.topics[topic]||[]]:order.map(i=>required?lex.index[i][(reverse?'-':'')+(reverse?required.at(-1):required[0]) ]||[]:i?lex.topics[choice(Object.keys(lex.topics))]||[]:lex.keys)
  const valid=w=>w&&w.length<=cap&&!used.has(w)&&allow(w)
- if(topic==='Biology'&&packCount()&&Math.random()<.75){
+ if(((topic==='Biology'&&packCount())||(topic==='Geography'&&geographyCount()))&&Math.random()<.75){
   for(let i=0;i<40;i++){
-   const w=biologySample()
+   const w=packSample(topic)
    if(valid(w)&&visiblePackWord(w))return w
   }
  }

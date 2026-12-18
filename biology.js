@@ -1,10 +1,23 @@
 import {localData} from './storage.js'
 
-// Keep a small index over sorted text, not one JS object per taxon.
+// Both large dictionaries use a small index over sorted text instead of one object per word.
 const storageKey='uwg-biology-pack-v1'
 let blocks=[],count=0,busy=false
+const places=[]
+let placeCount=0
 export const packCount=()=>count
-function blockIndex(word){
+export const geographyCount=()=>placeCount
+export function addPlaces(text,n){
+ let start=0
+ while(start<text.length){
+  const boundary=text.indexOf('\n',start+4096)
+  const end=boundary===-1?text.length:boundary+1
+  places.push({first:text.slice(start,text.indexOf('\n',start)),text:'\n'+text.slice(start,end)})
+  start=end
+ }
+ placeCount+=n
+}
+function blockIndex(blocks,word){
  let lo=0,hi=blocks.length
  while(lo<hi){
   const mid=(lo+hi)>>>1
@@ -13,14 +26,16 @@ function blockIndex(word){
  }
  return lo-1
 }
-export function inBiology(word){
+function contains(blocks,word){
  if(!blocks.length||!word||word.includes('\n'))return false
- return blocks[blockIndex(word)]?.text.includes('\n'+word+'\n')??false
+ return blocks[blockIndex(blocks,word)]?.text.includes('\n'+word+'\n')??false
 }
+export const inBiology=word=>contains(blocks,word)
+export const inGeography=word=>contains(places,word)
 // Seek into the block index without materializing millions of names.
-export function* biologyWords(prefix,after){
+function* words(blocks,prefix,after){
  const start=after>prefix?after:prefix
- for(let i=Math.max(0,blockIndex(start));i<blocks.length;i++){
+ for(let i=Math.max(0,blockIndex(blocks,start));i<blocks.length;i++){
   for(const word of blocks[i].text.split('\n')){
    if(!word||word<=after||word<prefix)continue
    if(!word.startsWith(prefix))return
@@ -28,9 +43,21 @@ export function* biologyWords(prefix,after){
   }
  }
 }
-export function biologySample(){
- if(!blocks.length)return ''
- const {text}=blocks[Math.floor(Math.random()*blocks.length)]
+export function* packWords(topic,prefix,after){
+ const a=(!topic||topic==='Biology')&&words(blocks,prefix,after)
+ const b=(!topic||topic==='Geography')&&words(places,prefix,after)
+ let x=a&&a.next().value,y=b&&b.next().value
+ while(x||y){
+  const w=x&&(!y||x<y)?x:y
+  yield w
+  if(x===w)x=a.next().value
+  if(y===w)y=b.next().value
+ }
+}
+export function packSample(topic){
+ const pool=topic==='Geography'?places:blocks
+ if(!pool.length)return ''
+ const {text}=pool[Math.floor(Math.random()*pool.length)]
  const pos=1+Math.floor(Math.random()*(text.length-1))
  const start=text.lastIndexOf('\n',pos-1)+1
  return text.slice(start,text.indexOf('\n',pos))

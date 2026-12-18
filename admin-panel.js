@@ -1,10 +1,10 @@
 import {lex,norm,hasStandard,packOnly,visiblePackWord,dictionaryEntry,wordCount} from './dictionary.js'
 import {esc} from './effects.js'
 import {missions} from './game.js'
-import {packCount,installBiology,biologyWords} from './biology.js'
+import {packCount,installBiology,packWords} from './biology.js'
 import {announcementEditor} from './announcements.js'
 import {profileKey} from './account.js'
-import {unlocked,unlock,lock,addWords,saveEntry,importWords,pendingWords,refreshWords,wordVersion,packChanged} from './admin.js'
+import {unlocked,unlock,lock,addWords,saveEntry,importWords,pendingWords,refreshWords,wordVersion,packChanged,missingBatches,tagBatches} from './admin.js'
 
 const $=sel=>document.querySelector('#admin '+sel)
 const tool=(key,icon,title)=>'<button type="button" class="plain" data-tool="'+key+'" title="'+esc(title)+'" aria-label="'+esc(title)+'">'+icon+'</button>'
@@ -66,17 +66,25 @@ function dictionaryManager(icon){
   '<div id="dictionaryRows" aria-label="Dictionary entries"></div>'+
   '<div class="catalogPages">'+tool('prev',icon('ChevronRight'),'Previous page')+'<span id="pageNumber"></span>'+tool('next',icon('ChevronRight'),'Next page')+'</div></div>'+
   '<form id="wordEditor"><div class="editorHead"><strong id="editorTitle">Add words</strong>'+tool('new',icon('Plus'),'New words')+'</div>'+
+  '<label id="batchRow" hidden>Untagged submissions<select id="batchChoice"></select></label>'+
   '<label><span id="wordLabel">Words (one per line)</span><textarea name="words" rows="4" required spellcheck="false"></textarea></label>'+
   '<label><span id="topicLabel">Topic</span><input name="topic" list="wordTopics" placeholder="Optional" autocomplete="off"><datalist id="wordTopics"></datalist></label>'+
   '<label><span id="definitionLabel">Definition</span><textarea name="definition" rows="4" placeholder="Optional"></textarea></label>'+
   '<div class="adminNav"><button class="green" type="submit"></button>'+action('cancel','Cancel')+tool('delete',icon('Trash2'),'Delete word')+'</div>'+
   '<div id="wordImport" class="adminNav"><button type="button" id="importWords">'+icon('Upload')+'Import .uwgdxe</button><input hidden type="file" id="wordFile" accept=".uwgdxe">'+
-  '<a href="example.uwgdxe" download>Template</a></div></form></section>'
+  '<a href="example.uwgdxe" download>Template</a>'+action('fixTopics','Fix missing topics')+'</div></form></section>'
  const form=$('#wordEditor'),f=form.elements,filter=$('#topicFilter'),search=$('#wordSearch'),rows=$('#dictionaryRows')
  const submit=form.querySelector('[type=submit]'),file=$('#wordFile')
  const button=k=>$('[data-tool="'+k+'"]')
  const size=40
  let page=[],pages=[''],selected=null,sorted,source,sourceVersion,busy=false
+ const topicKey=profileKey('uwgLastDictionaryTopic'),batchChoice=$('#batchChoice')
+ let remembered='',repair=null
+ try{remembered=localStorage.getItem(topicKey)||''}catch{}
+ function remember(topic){
+  remembered=topic
+  try{localStorage.setItem(topicKey,topic)}catch{}
+ }
  function options(){
   const active=filter.value
   const topics=Object.keys(lex.topics).sort()
@@ -84,19 +92,28 @@ function dictionaryManager(icon){
   filter.replaceChildren(new Option('All topics',''),new Option('No topic','<>'),...topics.map(t=>new Option(t,t)))
   if(active==='<>'||topics.includes(active))filter.value=active
   $('#wordTopics').replaceChildren(...topics.map(t=>new Option(t,t)))
+  let missing=0
+  for(const words of missingBatches().values())missing+=words.length
+  button('fixTopics').hidden=!missing
+  button('fixTopics').textContent='Fix missing topics ('+fmt(missing)+')'
  }
  function topicName(t){
   if(norm(t)==='plants')return 'Biology'
+  if(['custom','extra words'].includes(norm(t)))return ''
   return Object.keys(lex.topics).find(k=>norm(k)===norm(t))||t.trim()
  }
  function editor(entry=null){
+  repair=null
+  $('#batchRow').hidden=true
+  f.definition.closest('label').hidden=false
+  f.topic.required=false
   selected=entry
   $('#editorTitle').textContent=entry?'Edit word':'Add words'
   $('#wordLabel').textContent=entry?'Word':'Words (one per line)'
   f.words.readOnly=!!entry
   f.words.rows=entry?2:4
   f.words.value=entry?.word||''
-  f.topic.value=entry?.topics.join(', ')||''
+  f.topic.value=entry?entry.topics.join(', '):remembered
   f.definition.value=entry?.definitions.join('\n')||''
   $('#topicLabel').textContent=entry?'Topics (comma separated)':'Topic'
   $('#definitionLabel').textContent=entry?'Definitions (one per line)':'Definition'
@@ -104,6 +121,43 @@ function dictionaryManager(icon){
   button('cancel').hidden=button('delete').hidden=button('new').hidden=!entry
   submit.textContent=entry?'Save changes':'Publish words'
   for(const [i,b] of rows.querySelectorAll('button').entries())b.setAttribute('aria-pressed',String(page[i]===entry?.word))
+ }
+ function scope(){
+  const id=Number(batchChoice.value)
+  return id?new Map([[id,repair.batches.get(id)]]):repair.batches
+ }
+ function preview(){
+  const sample=[]
+  let count=0
+  for(const words of scope().values()){
+   count+=words.length
+   if(sample.length<100)sample.push(...words.slice(0,100-sample.length))
+  }
+  $('#wordLabel').textContent=fmt(count)+' untagged '+(count===1?'word':'words')+(count>100?' (first 100 shown)':'')
+  f.words.value=sample.join('\n')
+  f.words.scrollTop=0
+  return count
+ }
+ batchChoice.onchange=preview
+ button('fixTopics').onclick=()=>{
+  const batches=missingBatches()
+  if(!batches.size){options();note('No missing topics.');return}
+  repair={batches,draft:[f.words.value,f.topic.value,f.definition.value]}
+  batchChoice.replaceChildren()
+  for(const [id,words] of [...batches].reverse()){
+   const first=words[0].length>28?words[0].slice(0,28)+'...':words[0]
+   batchChoice.add(new Option('#'+id+' ('+fmt(words.length)+') '+first,id))
+  }
+  if(batches.size>1)batchChoice.add(new Option('All untagged submissions','0'))
+  $('#editorTitle').textContent='Fix missing topics'
+  $('#batchRow').hidden=false
+  f.words.readOnly=true
+  f.topic.required=true
+  f.definition.closest('label').hidden=true
+  $('#wordImport').hidden=true
+  button('cancel').hidden=false
+  submit.textContent='Apply topic'
+  preview();note('');f.topic.focus()
  }
  function* matching(after){
   const prefix=norm(search.value),topic=filter.value
@@ -118,8 +172,8 @@ function dictionaryManager(icon){
    if(sorted[mid]<prefix||sorted[mid]<=after)lo=mid+1
    else hi=mid
   }
-  const pack=(!topic||topic==='Biology')?biologyWords(prefix,after):null
-  let next=pack?.next().value
+  const pack=packWords(topic,prefix,after)
+  let next=pack.next().value
   for(let i=lo;i<sorted.length;i++){
    const w=sorted[i]
    if(!w.startsWith(prefix))break
@@ -179,7 +233,13 @@ function dictionaryManager(icon){
  button('prev').onclick=()=>{pages.pop();list()}
  button('next').onclick=()=>{pages.push(page.at(-1));list()}
  search.oninput=filter.onchange=()=>list(true)
- button('new').onclick=button('cancel').onclick=()=>{editor();note('');f.words.focus()}
+ function endRepair(saved=false){
+  const [words,topic,definition]=repair.draft
+  editor()
+  f.words.value=words;f.definition.value=definition
+  if(!saved)f.topic.value=topic
+ }
+ button('new').onclick=button('cancel').onclick=()=>{if(repair)endRepair();else editor();note('');f.words.focus()}
  button('refresh').onclick=()=>run(async()=>{await refreshWords();note('Dictionary up to date.')})
  button('delete').onclick=()=>{
   const entry=selected
@@ -192,16 +252,32 @@ function dictionaryManager(icon){
  form.onsubmit=e=>{
   e.preventDefault()
   const entry=selected
+  const topic=topicName(f.topic.value)
+  if(repair){
+   if(!topic)return note('Choose a topic.')
+   const count=preview(),batches=scope()
+   if(!confirm('Apply '+topic+' to '+fmt(count)+' untagged '+(count===1?'word':'words')+'?'))return
+   return run(async()=>{
+    const tagged=await tagBatches(batches,topic,n=>{if(form.isConnected)note('Tagged '+fmt(n)+' words...')})
+    if(tagged)remember(topic)
+    if(!form.isConnected)return
+    endRepair(!!tagged)
+    note('Tagged '+fmt(tagged)+' with '+topic+'.'+(tagged<count?' Skipped '+fmt(count-tagged)+' changed words.':''))
+   })
+  }
   if(entry&&packOnly(entry.word)&&!confirm('Publish '+entry.word+' from this device to the shared dictionary for everyone?'))return
   run(async()=>{
    if(entry){
     const topics=f.topic.value.split(',').map(topicName).filter(Boolean)
+    if(entry.topics.length&&!topics.length&&!confirm('Remove all topics from '+entry.word+'?'))return
     const definitions=f.definition.value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)
     await saveEntry(entry,topics,definitions)
     if(form.isConnected){editor(dictionaryEntry(entry.word));note('Saved '+entry.word+'.')}
    }else{
     const words=f.words.value.split(/\r?\n/).map(norm).filter(Boolean)
-    const added=await addWords(words,topicName(f.topic.value),f.definition.value.trim())
+    if(words.length&&!topic&&!confirm('Publish '+fmt(words.length)+' '+(words.length===1?'word':'words')+' without a topic?'))return
+    const added=await addWords(words,topic,f.definition.value.trim())
+    if(added)remember(topic)
     if(!form.isConnected)return
     editor();filter.value='';search.value=words[0]||'';pages=['']
     note('Published '+fmt(added)+'. Duplicates skipped: '+fmt(words.length-added)+'.')
@@ -213,11 +289,13 @@ function dictionaryManager(icon){
   const input=file.files[0]
   file.value=''
   if(!input)return
-  const topic=/^biology\.uwgdxe$/i.test(input.name)?'Biology':topicName(f.topic.value)
-  if(!confirm('Publish '+input.name+' to the main dictionary for everyone?'+(input.size>20000000?' This large import will increase loading time for every player.':'')))return
+  const topic=topicName(f.topic.value)||(/^biology\.uwgdxe$/i.test(input.name)?'Biology':'')
+  if(!confirm('Publish '+input.name+(topic?' with topic '+topic:' without a topic')+' for everyone?'+(input.size>20000000?' This large import will increase loading time for every player.':'')))return
   run(async()=>{
    const result=await importWords(input,topic,n=>{if(form.isConnected)note('Publishing '+fmt(n)+' words...')})
+   if(result.added)remember(topic)
    if(!form.isConnected)return
+   f.topic.value=remembered
    const {added,duplicates,invalid,firstInvalid}=result
    note('Published '+fmt(added)+'. Duplicates: '+fmt(duplicates)+'. Invalid: '+fmt(invalid)+'.'+(invalid?' First invalid line: '+firstInvalid+'.':''))
   })
