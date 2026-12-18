@@ -346,7 +346,8 @@ dialog:has(#botSettings){width:min(390px,94%)}
 #word.fullBeat{max-width:100%}
 #word.wrong{color:#ff7777}
 #word mark{font:inherit;color:#66ff66}
-#word .glyph{flex:none;width:20px;white-space:pre;visibility:hidden;text-align:center}
+/* At the plaque's 1.25x zoom, adjacent short-word letters are 27.5px apart. */
+#word .glyph{flex:none;width:22px;font-size:110%;white-space:pre;visibility:hidden;text-align:center}
 #word:has(.glyph){display:inline-flex;overflow:visible}
 #word .glyph.shown{visibility:visible;animation:letterDrop 100ms ease-in-out}
 #word .glyph.hitMission{color:#66ff66}
