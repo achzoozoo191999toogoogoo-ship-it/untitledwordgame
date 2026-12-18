@@ -1,4 +1,5 @@
 import {inBiology,packSample,packCount,addPlaces,geographyCount,inGeography} from './biology.js'
+import {inChemistry,loadChemistry,chemistryCount,chemistrySample} from './chemistry.js'
 export const norm=s=>s.normalize('NFKC').toLowerCase().replace(/\u00ad/g,'').trim().replace(/\s+/g,' ')
 export const choice=a=>a[Math.floor(Math.random()*a.length)]
 export const range=n=>Array.from({length:n},(_,i)=>i)
@@ -32,6 +33,9 @@ export async function load(progress){
   topics.Biology.push(...sharedNames)
  }
  const places=geography?loadPlaces(geography.blocks).catch(err=>console.warn('Some Geography names unavailable:',err)):null
+ const chemistry=expanded?await compressed('chem10').catch(()=>null):null
+ if(chemistry)topics.Chemistry.push(...chemistry.tags)
+ const compounds=chemistry?loadChemistry(chemistry).catch(err=>console.warn('Chemistry expansion unavailable:',err)):null
  const extra=expanded?await compressed('english'):[]
  if(!topics.Chemistry.includes('cyclotetradecaheptaene'))topics.Chemistry.push('cyclotetradecaheptaene')
  lex.topics=topics
@@ -58,7 +62,6 @@ export async function load(progress){
    }
   }
  }
- lex.ready=true
  progress('Loading definitions…')
  const [definitions,notes]=await Promise.all([compressed('definitions'),expanded?compressed('english-notes'):{}])
  lex.defs=definitions
@@ -70,24 +73,32 @@ export async function load(progress){
   progress('Loading Geography...')
   await places
  }
+ if(compounds){
+  progress('Loading Chemistry...')
+  await compounds
+ }
+ lex.chemistryUnavailable=expanded&&!chemistryCount()
+ lex.ready=true
 }
 export const hasStandard=w=>lex.base.has(w)||lex.tags.has(w)
 const removed=new Set(),coveredPack=new Set(),usual=new Set(common)
 export const visiblePackWord=w=>!removed.has(w)&&!hasStandard(w)
-export const packOnly=w=>visiblePackWord(w)&&inBiology(w)&&!inGeography(w)
-export const inMain=w=>hasStandard(w)||(!removed.has(w)&&inGeography(w))
+const builtInPack=w=>inGeography(w)||inChemistry(w)
+export const packOnly=w=>visiblePackWord(w)&&inBiology(w)&&!builtInPack(w)
+export const inMain=w=>hasStandard(w)||(!removed.has(w)&&builtInPack(w))
 export const has=w=>inMain(w)||(!removed.has(w)&&inBiology(w))
 export function topicsFor(w){
  if(lex.tags.has(w))return lex.tags.get(w)
  if(!visiblePackWord(w))return []
  if(inGeography(w))return ['Geography']
+ if(inChemistry(w))return ['Chemistry']
  return inBiology(w)?['Biology']:[]
 }
-export const wordCount=()=>lex.keys.length+packCount()+geographyCount()-coveredPack.size
+export const wordCount=()=>lex.keys.length+packCount()+geographyCount()+chemistryCount()-coveredPack.size
 export function recountPack(changed){
  coveredPack.clear()
  if(packCount())for(const w of sharedNames)if(inBiology(w))coveredPack.add(w)
- for(const w of changed)if(inBiology(w)||inGeography(w))coveredPack.add(w)
+ for(const w of changed)if(inBiology(w)||builtInPack(w))coveredPack.add(w)
 }
 export const dictionaryEntry=w=>({word:w,topics:topicsFor(w),definitions:Object.hasOwn(lex.defs,w)?lex.defs[w]:[]})
 
@@ -113,7 +124,7 @@ function membership(w,base,add){
 }
 export function changeEntry(w,tags,definitions){
  const exists=hasStandard(w),base=lex.base.has(w)
- if(inBiology(w)||inGeography(w))coveredPack.add(w)
+ if(inBiology(w)||builtInPack(w))coveredPack.add(w)
  const old=lex.tags.get(w)||[]
  for(const tag of old){
   if(tags?.includes(tag))continue
@@ -157,6 +168,12 @@ export function candidate({required='',reverse=false,topic='',used,allow,cap,ski
  const order=Math.random()<.25?[1,0]:[0,1]
  const pools=topic?[lex.topics[topic]||[]]:order.map(i=>required?lex.index[i][(reverse?'-':'')+(reverse?required.at(-1):required[0]) ]||[]:i?lex.topics[choice(Object.keys(lex.topics))]||[]:lex.keys)
  const valid=w=>w&&w.length<=cap&&!used.has(w)&&allow(w)
+ if(topic==='Chemistry'&&chemistryCount()&&cap>=29&&Math.random()<.75){
+  for(let i=0;i<8;i++){
+   const w=chemistrySample()
+   if(valid(w)&&visiblePackWord(w))return w
+  }
+ }
  if(((topic==='Biology'&&packCount())||(topic==='Geography'&&geographyCount()))&&Math.random()<.75){
   for(let i=0;i<40;i++){
    const w=packSample(topic)

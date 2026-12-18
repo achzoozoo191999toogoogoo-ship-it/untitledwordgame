@@ -1140,6 +1140,7 @@ load(msg=>loading.firstChild.textContent=msg).then(async()=>{
   }else if(net.host)offerWords(net.host)
  })
  ready=true;loading.firstChild.textContent='Finished loading.'
+ if(lex.chemistryUnavailable)status('Chemistry expansion unavailable. Refresh to retry.')
  loading.classList.add('finished')
  setTimeout(()=>loading.hidden=true,1480)
 }).catch(err=>{

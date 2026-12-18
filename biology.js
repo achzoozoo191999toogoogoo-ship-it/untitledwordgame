@@ -1,4 +1,5 @@
 import {localData} from './storage.js'
+import {chemistryWords} from './chemistry.js'
 
 // Both large dictionaries use a small index over sorted text instead of one object per word.
 const storageKey='uwg-biology-pack-v1'
@@ -44,14 +45,18 @@ function* words(blocks,prefix,after){
  }
 }
 export function* packWords(topic,prefix,after){
- const a=(!topic||topic==='Biology')&&words(blocks,prefix,after)
- const b=(!topic||topic==='Geography')&&words(places,prefix,after)
- let x=a&&a.next().value,y=b&&b.next().value
- while(x||y){
-  const w=x&&(!y||x<y)?x:y
-  yield w
-  if(x===w)x=a.next().value
-  if(y===w)y=b.next().value
+ const sources=[]
+ if(!topic||topic==='Biology')sources.push(words(blocks,prefix,after))
+ if(!topic||topic==='Geography')sources.push(words(places,prefix,after))
+ if(!topic||topic==='Chemistry')sources.push(chemistryWords(prefix,after))
+ if(sources.length===1){yield* sources[0];return}
+ const next=sources.map(s=>s.next().value)
+ while(true){
+  let first
+  for(const word of next)if(word&&(!first||word<first))first=word
+  if(!first)return
+  yield first
+  for(let i=0;i<next.length;i++)if(next[i]===first)next[i]=sources[i].next().value
  }
 }
 export function packSample(topic){
