@@ -1,4 +1,4 @@
-import {norm,has,hasStandard,inMain,dictionaryEntry,changeEntry,recountPack} from './dictionary.js'
+import {norm,has,hasStandard,inMain,dictionaryEntry,changeEntry,recountPack,retiredImport} from './dictionary.js'
 import {restoreBiology} from './biology.js'
 import {localData} from './storage.js'
 
@@ -126,6 +126,7 @@ function checkedRow(row){
 }
 function merge(rows,batch=0){
  for(const [word,topics,defs] of rows){
+  if(retiredImport(word,batch))continue
   // Only originally untagged submissions belong here, never the untagged English dictionary.
   if(topics===undefined||topics.length)missingTopic.delete(word)
   else if(batch&&(!hasStandard(word)||pendingLegacy.has(word)))missingTopic.set(word,batch)
@@ -299,7 +300,7 @@ export async function startWords(change){
  try{local=JSON.parse(localStorage.uwgSignedWords1)}catch{}
  const legacy=await verify(local,Infinity)
  if(legacy?.kind==='dictionary'&&Array.isArray(legacy.rows)){
-  const rows=legacy.rows.filter(r=>!hasStandard(r.word)).map(r=>rowFor(r.word,r.topic,r.definition))
+  const rows=legacy.rows.filter(r=>!hasStandard(r.word)&&!retiredImport(r.word,0)).map(r=>rowFor(r.word,r.topic,r.definition))
   merge(rows)
   for(const row of rows)pendingLegacy.set(row[0],row)
  }

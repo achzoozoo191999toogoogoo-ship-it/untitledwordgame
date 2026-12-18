@@ -16,6 +16,9 @@ async function compressed(name,plain=false){
  return plain?new Response(body).text():new Response(body).json()
 }
 let sharedNames=[]
+let retiredChemistry=new Set(),cleanedThrough=0
+// Old signed imports replay on every device. Explicit edits after this cleanup still win.
+export const retiredImport=(word,revision)=>revision<=cleanedThrough&&retiredChemistry.has(word)
 async function loadPlaces(parts){
  // Keep this separate from the English lookup tables and load each part in order.
  for(const {name,count} of parts){
@@ -34,7 +37,15 @@ export async function load(progress){
  }
  const places=geography?loadPlaces(geography.blocks).catch(err=>console.warn('Some Geography names unavailable:',err)):null
  const chemistry=expanded?await compressed('chem10').catch(()=>null):null
- if(chemistry)topics.Chemistry.push(...chemistry.tags)
+ if(chemistry){
+  retiredChemistry=new Set(chemistry.retired)
+  cleanedThrough=chemistry.through??0
+  topics.Chemistry=topics.Chemistry.filter(w=>!retiredChemistry.has(w)).concat(chemistry.tags)
+  if(chemistry.biology?.length){
+   sharedNames.push(...chemistry.biology)
+   topics.Biology.push(...chemistry.biology)
+  }
+ }
  const compounds=chemistry?loadChemistry(chemistry).catch(err=>console.warn('Chemistry expansion unavailable:',err)):null
  const extra=expanded?await compressed('english'):[]
  if(!topics.Chemistry.includes('cyclotetradecaheptaene'))topics.Chemistry.push('cyclotetradecaheptaene')
