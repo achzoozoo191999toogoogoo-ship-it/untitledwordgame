@@ -29,6 +29,7 @@ async function loadPlaces(parts){
  }
 }
 export async function load(progress,{supplements=true}={}){
+ const phonetics=compressed('ipa').catch(err=>{console.warn('IPA dictionary unavailable:',err);return null})
  const {base,topics,expanded}=await compressed('words')
  const more=expanded&&supplements?compressed('senses').catch(()=>null):null
  const geography=expanded?await compressed('geography').catch(()=>null):null
@@ -51,6 +52,8 @@ export async function load(progress,{supplements=true}={}){
  const compounds=chemistry?loadChemistry(chemistry).catch(err=>console.warn('Chemistry expansion unavailable:',err)):null
  const extra=expanded?await compressed('english'):[]
  const index=await more
+ const ipa=await phonetics
+ if(ipa)topics.IPA=[...new Set([...(topics.IPA||[]),...Object.keys(ipa)])]
  if(!topics.Chemistry.includes('cyclotetradecaheptaene'))topics.Chemistry.push('cyclotetradecaheptaene')
  lex.topics=topics
  progress('Indexing words…')
@@ -86,6 +89,16 @@ export async function load(progress,{supplements=true}={}){
  for(const w of Object.keys(notes)){
   if(!Object.hasOwn(lex.defs,w))lex.defs[w]=notes[w]
   else lex.defs[w]=[...new Set([...lex.defs[w],...notes[w]])]
+ }
+ // A shared spelling can have English senses as well as a phonetic meaning.
+ for(const w of Object.keys(ipa||{})){
+  const gloss=ipa[w]
+  if(!gloss)continue
+  const senses=Object.hasOwn(lex.defs,w)?lex.defs[w]:[]
+  if(senses.includes(gloss))continue
+  senses.push(gloss)
+  lex.defs[w]=senses
+  if(lex.classes&&Object.hasOwn(lex.classes,w))lex.classes[w]+=' -'
  }
  if(places){
   progress('Loading Geography...')

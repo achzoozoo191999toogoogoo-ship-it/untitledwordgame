@@ -344,6 +344,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+IPA dictionary: adapted phonetic names and notation from Phonarium, including
+CLTS, PHOIBLE, the IPA and extIPA charts. See IPA-sources.txt for licenses.
+
 DWYL words_alpha: https://github.com/dwyl/english-words
 This is free and unencumbered software released into the public domain.
 
