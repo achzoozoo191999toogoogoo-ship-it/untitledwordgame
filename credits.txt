@@ -350,6 +350,9 @@ CLTS, PHOIBLE, the IPA and extIPA charts. See IPA-sources.txt for licenses.
 Colors dictionary: Color Names, Wikipedia, CSS, ISCC-NBS, Ridgway, Werner,
 Sanzo Wada and other palettes. See Colors-sources.txt for credits and licenses.
 
+Geometry Dash dictionary: public level lists, yusp48's rated level catalogue,
+and Geometry Dash Wiki contributors. See Geometry-Dash-sources.txt for details.
+
 DWYL words_alpha: https://github.com/dwyl/english-words
 This is free and unencumbered software released into the public domain.
 

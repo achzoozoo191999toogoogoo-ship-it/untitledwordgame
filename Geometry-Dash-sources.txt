@@ -1,0 +1,81 @@
+Geometry Dash | Untitled Word Game
+Snapshot assembled December 19, 2026. Unofficial; not affiliated with RobTop
+Games or the ranking teams. This is a vocabulary index, not a live ranking.
+Names may refer to multiple creations, even at different difficulties.
+List labels indicate appearances in the source snapshots, including archives
+and legacy sections. Distinct IDs are never treated as one level. For common
+titles, notes show up to four records with community-list records first.
+
+Level metadata
+- Rated level catalogue by yusp48. The 2026_50k_rated_nodata snapshot, using
+  only level name, numeric ID, stars/moons and platformer flag. No level
+  objects, account records, comments, descriptions or music are distributed.
+  https://huggingface.co/datasets/yusp48/geometry-dash-levels/tree/e85bb2c726853700104b912b1c46db92cdd365f8/2026_50k_rated_nodata
+- Pointercrate Demonlist: https://pointercrate.com/demonlist/
+  Listed entries from https://pointercrate.com/api/v2/demons/listed/
+- All Rated Extreme Demons List, classic and platformer (AREDL and AREPL):
+  https://aredl.net/ and https://aredl.net/?list=platformer
+- Impossible Levels List (ILL) and Silent Levels List (SLL), public entries:
+  https://impossiblelevels.com/ and https://impossiblelevels.com/silent/
+
+Public list documents (names and level IDs where shown; not live placements)
+- PPLL: https://docs.google.com/document/d/1RZ524Gsou0w4djb3I13vvYV6Q9pp77UjlJkS_Et8b28/edit
+- TPLL: https://docs.google.com/document/d/1aywNImW5MrDB8XZcqfYH71pyGGy7ZplA6kyaRGQQHWU/edit
+- PILL, archived: https://docs.google.com/document/d/1IMhpyQvOBcDovqXNXUcCXQ1yolbP-UHruV5kx1OzZ00/edit
+- TILL: https://docs.google.com/document/d/1Lelz4d9ZiynRoeL-R23Cug2BqouVKxdE/edit
+- PILL, alternate document: https://docs.google.com/document/d/1aXE2lMXo-APKFfv78hFfaIz0kVVgle8KBsQRDn5Ucz8/edit
+- MILBLL, archived: https://docs.google.com/document/d/1WUP57a72J9YsgsPcMVe0gH6b3BalJtjbC2mqOj5oZa8/edit
+- TILL, additional document: https://docs.google.com/document/d/1Z9Rpwnu-GM-4--sCCkWzWdhiERr2q72r7UUm4YNUbxM/edit
+- VILL, July 31, 2026: 24 visible titles, excluding the unavailable slot:
+  https://www.scribd.com/document/1068488851/VILL-Voidless-s-Impossible-Levels-List-7-31-26
+
+Partial coverage only (not complete lists)
+- ICLL: Tower of Wifty, pI and pI but better. Community showcases:
+  https://www.youtube.com/watch?v=v4I_oWYx3jA
+  https://www.youtube.com/watch?v=5uMTIpRk2lI
+  https://www.youtube.com/watch?v=goW40RIT0es
+  CounterCreator's Mr Cantor and notes on retired click lists:
+  https://www.youtube.com/watch?v=hNYFx0C9XaE
+- QLL: 2016 Toyota Prius, a submission, not a verified placement.
+  https://www.youtube.com/watch?v=QVKYE2COqKg
+- CLL is interpreted as Counter Levels List. Includes the list name and
+  terminology only. List names and acronym context:
+  https://www.scribd.com/document/1056479388/The-Geometry-Dash-List-Hub
+  https://www.reddit.com/r/geometrydash/comments/1v6c2du/the_hardest_lists/
+
+Game information
+Geometry Dash Wiki contributors, including earlier Fandom contributors.
+Selected factual names, credits and game data organized into lookup terms;
+descriptions written for UWG. Wiki-derived material is under CC BY-SA 4.0:
+https://creativecommons.org/licenses/by-sa/4.0/
+https://geometrydash.wiki.gg/wiki/Geometry_Dash
+https://geometrydash.wiki.gg/wiki/Geometry_Dash_Meltdown
+https://geometrydash.wiki.gg/wiki/Geometry_Dash_World
+https://geometrydash.wiki.gg/wiki/Geometry_Dash_SubZero
+https://geometrydash.wiki.gg/wiki/Gauntlets
+https://geometrydash.wiki.gg/wiki/Map_Packs
+https://geometrydash.wiki.gg/wiki/Achievements
+https://geometrydash.wiki.gg/wiki/Triggers
+https://geometrydash.wiki.gg/wiki/Objects
+https://geometrydash.wiki.gg/wiki/Transporters
+https://geometrydash.wiki.gg/wiki/Portals
+https://geometrydash.wiki.gg/wiki/Collectibles
+https://geometrydash.wiki.gg/wiki/Paths
+https://geometrydash.wiki.gg/wiki/Level_Editor
+https://geometrydash.wiki.gg/wiki/Icon_Kit
+https://geometrydash.wiki.gg/wiki/Shop
+https://geometrydash.wiki.gg/wiki/Vault
+https://geometrydash.wiki.gg/wiki/Vault_of_Secrets
+https://geometrydash.wiki.gg/wiki/Chamber_of_Time
+https://geometrydash.wiki.gg/wiki/Treasure_Room
+
+Build from the UWG root using recent Node.js and a separate empty cache.
+Use a fresh cache to refresh the snapshots. Sources may move or change.
+  npm install --prefix ../uwg-gd-inputs --ignore-scripts --save-exact cheerio@1.1.2
+  node tools/fetch-geometry-dash.mjs ../uwg-gd-inputs
+  node tools/build-geometry-dash.mjs ../uwg-gd-inputs
+An optional second build argument exports a new UTF-8 .uwgdxe file with
+one playable term per line. A-Z and spaces only: punctuation is removed
+or separated, digits are spelled out, and repeated spellings are merged.
+Blank names, excessively long numbers and unavailable entries are omitted.
+The name and ID notes use the original metadata where available.

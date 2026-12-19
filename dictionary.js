@@ -17,7 +17,7 @@ async function compressed(name,plain=false){
  return plain?new Response(body).text():new Response(body).json()
 }
 let sharedNames=[]
-const glossaryTopics=['IPA','Colors']
+const glossaryTopics=['IPA','Colors','Geometry Dash']
 const sharedPlaces=new Set(),localBiologyTags=new Set()
 let retiredChemistry=new Set(),cleanedThrough=0
 // Old signed imports replay on every device. Explicit edits after this cleanup still win.
@@ -32,7 +32,7 @@ async function loadPlaces(parts){
 }
 export async function load(progress,{supplements=true}={}){
  const loadingGlossaries=Promise.all(glossaryTopics.map(async topic=>{
-  try{return [topic,await compressed(topic.toLowerCase())]}
+  try{return [topic,await compressed(topic.toLowerCase().replaceAll(' ','-'))]}
   catch(err){console.warn(topic+' dictionary unavailable:',err);return [topic,null]}
  }))
  const {base,topics,expanded}=await compressed('words')
