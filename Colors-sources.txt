@@ -1,0 +1,109 @@
+UWG / Colors
+
+33,556 distinct playable spellings. Answers contain only lowercase English
+letters with a single space between words. The plain .uwgdxe contains one
+name per line. The built-in colors.gz also contains brief definitions.
+
+The list merges documented color names from independent palettes. It folds
+accents, strips apostrophes, spaces hyphenated words and omits numeric codes.
+RGB values identify particular catalog entries, not universal definitions or
+exact matches to physical pigments. Duplicate values are shown once, under the
+first source in build order. Physical and historical samples are approximations.
+Some community names are whimsical rather than technical pigment names.
+
+Color data:
+- David Aerne and contributors, Color Names 14.86.0, MIT.
+  https://github.com/meodai/color-names
+- David Aerne, Wikipedia Color Names 1.14.0, MIT. See also lists and
+  contributors to the Wikipedia articles below, CC BY-SA 4.0.
+  https://github.com/meodai/wikipedia-color-names
+  https://en.wikipedia.org/wiki/List_of_colors:_A%E2%80%93F
+  https://en.wikipedia.org/wiki/List_of_colors:_G%E2%80%93M
+  https://en.wikipedia.org/wiki/List_of_colors:_N%E2%80%93Z
+- Robert Ridgway, Color Standards and Color Nomenclature (1912).
+  Digitized by davo, color-standards-and-color-nomenclature 1.1.0, MIT.
+  https://www.gutenberg.org/ebooks/63087
+  https://github.com/davo/Color-Standards-and-Color-Nomenclature
+- Color Name Lists 3.34.0, selected palettes and metadata (MIT).
+  https://github.com/meodai/color-name-lists
+  HTML/CSS keywords via color-namer, MIT
+  https://github.com/colorjs/color-namer
+  https://www.w3.org/TR/css-color-4/#named-colors
+  English renderings of traditional Japanese colors by Wikipedia
+  contributors (CC BY-SA). https://en.wikipedia.org/wiki/Traditional_colors_of_Japan
+  Other selected palettes listed as CC0 by the collection:
+  ISCC-NBS https://web.archive.org/web/20121103030619/http://tx4.us/nbs-iscc.htm
+  Werner's Nomenclature of Colours https://www.c82.net/werner/
+  Sanzo Wada https://sanzo-wada.dmbk.io/
+  Ingrid Sundberg's Color Thesaurus https://ingridsnotes.wordpress.com/2014/02/04/the-color-thesaurus/
+  Randall Munroe, xkcd color survey (selection) https://xkcd.com/color/rgb/
+
+Beyond ordinary display colors:
+- https://en.wikipedia.org/wiki/Impossible_color
+- https://en.wikipedia.org/wiki/Eigengrau
+- https://protocol.esta.org/articles/chimerical-colors
+- https://pmc.ncbi.nlm.nih.gov/articles/PMC12007580/ (olo)
+- https://pmc.ncbi.nlm.nih.gov/articles/PMC7334476/ (nonspectral UV combinations)
+- https://science.nasa.gov/ems/09_visiblelight/
+
+Names from fiction, disputed opponent colors, and perceptual phenomena
+are described in words instead of assigning an RGB sample. Self luminous
+red, stygian blue and hyperbolic orange are classic examples. Other hue
+variants in these three families are theoretical descriptions, not claims
+that each is separately documented or that a display can reproduce them.
+
+The adapted UWG list is shared under CC BY-SA 4.0. Existing source licenses
+continue to apply to the underlying materials.
+https://creativecommons.org/licenses/by-sa/4.0/
+https://creativecommons.org/licenses/by-sa/3.0/
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Rebuild from the UWG repository root with Node.js (no game build needed):
+npm install --prefix ../uwg-color-inputs --ignore-scripts --no-audit --no-fund color-name-list@14.86.0 wikipedia-color-names@1.14.0 color-name-lists@3.34.0 color-standards-and-color-nomenclature@1.1.0
+node tools/build-colors.mjs ../uwg-color-inputs/node_modules UWG-Colors.uwgdxe
+
+Omit the last filename to rebuild only the built-in data.
+
+MIT License
+
+Copyright (c) 2017 David Aerne
+Copyright (c) 2022 David Aerne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+The MIT License (MIT)
+
+Copyright (c) Zeke Sikelianos 2016
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

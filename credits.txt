@@ -347,6 +347,9 @@ SOFTWARE.
 IPA dictionary: adapted phonetic names and notation from Phonarium, including
 CLTS, PHOIBLE, the IPA and extIPA charts. See IPA-sources.txt for licenses.
 
+Colors dictionary: Color Names, Wikipedia, CSS, ISCC-NBS, Ridgway, Werner,
+Sanzo Wada and other palettes. See Colors-sources.txt for credits and licenses.
+
 DWYL words_alpha: https://github.com/dwyl/english-words
 This is free and unencumbered software released into the public domain.
 

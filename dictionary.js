@@ -17,6 +17,8 @@ async function compressed(name,plain=false){
  return plain?new Response(body).text():new Response(body).json()
 }
 let sharedNames=[]
+const glossaryTopics=['IPA','Colors']
+const sharedPlaces=new Set(),localBiologyTags=new Set()
 let retiredChemistry=new Set(),cleanedThrough=0
 // Old signed imports replay on every device. Explicit edits after this cleanup still win.
 export const retiredImport=(word,revision)=>revision<=cleanedThrough&&retiredChemistry.has(word)
@@ -29,7 +31,10 @@ async function loadPlaces(parts){
  }
 }
 export async function load(progress,{supplements=true}={}){
- const phonetics=compressed('ipa').catch(err=>{console.warn('IPA dictionary unavailable:',err);return null})
+ const loadingGlossaries=Promise.all(glossaryTopics.map(async topic=>{
+  try{return [topic,await compressed(topic.toLowerCase())]}
+  catch(err){console.warn(topic+' dictionary unavailable:',err);return [topic,null]}
+ }))
  const {base,topics,expanded}=await compressed('words')
  const more=expanded&&supplements?compressed('senses').catch(()=>null):null
  const geography=expanded?await compressed('geography').catch(()=>null):null
@@ -52,8 +57,10 @@ export async function load(progress,{supplements=true}={}){
  const compounds=chemistry?loadChemistry(chemistry).catch(err=>console.warn('Chemistry expansion unavailable:',err)):null
  const extra=expanded?await compressed('english'):[]
  const index=await more
- const ipa=await phonetics
- if(ipa)topics.IPA=[...new Set([...(topics.IPA||[]),...Object.keys(ipa)])]
+ const glossaries=await loadingGlossaries
+ for(const [topic,entries] of glossaries){
+  if(entries)topics[topic]=[...new Set([...(topics[topic]||[]),...Object.keys(entries)])]
+ }
  if(!topics.Chemistry.includes('cyclotetradecaheptaene'))topics.Chemistry.push('cyclotetradecaheptaene')
  lex.topics=topics
  progress('Indexing words…')
@@ -90,19 +97,29 @@ export async function load(progress,{supplements=true}={}){
   if(!Object.hasOwn(lex.defs,w))lex.defs[w]=notes[w]
   else lex.defs[w]=[...new Set([...lex.defs[w],...notes[w]])]
  }
- // A shared spelling can have English senses as well as a phonetic meaning.
- for(const w of Object.keys(ipa||{})){
-  const gloss=ipa[w]
-  if(!gloss)continue
-  const senses=Object.hasOwn(lex.defs,w)?lex.defs[w]:[]
-  if(senses.includes(gloss))continue
-  senses.push(gloss)
-  lex.defs[w]=senses
-  if(lex.classes&&Object.hasOwn(lex.classes,w))lex.classes[w]+=' -'
+ // A shared spelling keeps its English senses and all specialist glosses.
+ for(const [,entries] of glossaries){
+  if(!entries)continue
+  for(const w of Object.keys(entries)){
+   const gloss=entries[w]
+   const senses=Object.hasOwn(lex.defs,w)?lex.defs[w]:[]
+   if(!gloss||senses.includes(gloss))continue
+   senses.push(gloss)
+   lex.defs[w]=senses
+   if(lex.classes&&Object.hasOwn(lex.classes,w))lex.classes[w]+=' -'
+  }
  }
  if(places){
   progress('Loading Geography...')
   await places
+  // The packed place names are not part of the regular topic index.
+  for(const topic of glossaryTopics)for(const w of topics[topic]||[]){
+   if(!inGeography(w)||lex.tags.get(w).includes('Geography'))continue
+   lex.tags.get(w).push('Geography')
+   topics.Geography.push(w)
+   sharedPlaces.add(w)
+   coveredPack.add(w)
+  }
  }
  if(compounds){
   progress('Loading Chemistry...')
@@ -182,7 +199,27 @@ export function topicsFor(w){
 export const wordCount=()=>lex.keys.length+packCount()+geographyCount()+chemistryCount()-coveredPack.size
 export function recountPack(changed){
  coveredPack.clear()
- if(packCount())for(const w of sharedNames)if(inBiology(w))coveredPack.add(w)
+ for(const w of sharedPlaces)coveredPack.add(w)
+ // A local Biology pack can predate a built-in glossary. Its tags should
+ // follow the pack when it is replaced, without undoing explicit admin edits.
+ for(const w of localBiologyTags){
+  if(changed.has(w))continue
+  unlink(lex.tags.get(w),'Biology')
+  unlink(lex.topics.Biology,w)
+ }
+ localBiologyTags.clear()
+ if(packCount()){
+  for(const w of sharedNames)if(inBiology(w))coveredPack.add(w)
+  for(const topic of glossaryTopics)for(const w of lex.topics[topic]||[]){
+   if(changed.has(w)||!inBiology(w))continue
+   coveredPack.add(w)
+   const tags=lex.tags.get(w)
+   if(tags.includes('Biology'))continue
+   tags.push('Biology')
+   lex.topics.Biology.push(w)
+   localBiologyTags.add(w)
+  }
+ }
  for(const w of changed)if(inBiology(w)||builtInPack(w))coveredPack.add(w)
 }
 export const dictionaryEntry=w=>({word:w,topics:topicsFor(w),definitions:Object.hasOwn(lex.defs,w)?lex.defs[w]:[]})
